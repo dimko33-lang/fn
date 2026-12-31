@@ -175,6 +175,12 @@ struct FnGesture {
         let copied = board.setString(text,forType:.string)
         show(reason + (copied ? " · текст в буфере, ⌘V" : " · текст сохранён в меню Fn²"))
     }
+    private var directActive=false, directFailed=false, fallback=false
+    @objc func selectInput(_ item:NSMenuItem) {
+        guard !busy, recorder==nil else {return}
+        UserDefaults.standard.set(item.tag==1,forKey:"directInput")
+        for entry in item.menu?.items ?? [] {entry.state = entry.tag==item.tag ? .on : .off}
+    }
     private var hudEnabled: Bool { !UserDefaults.standard.bool(forKey:"hideHUD") }
     @objc func toggleHUD(_ item:NSMenuItem) {
         UserDefaults.standard.set(hudEnabled,forKey:"hideHUD")
@@ -182,7 +188,7 @@ struct FnGesture {
         updateHUD()
     }
     private func updateHUD() {
-        guard hudEnabled, recorder != nil, !busy, let screen = NSScreen.main else {
+        guard !directActive, hudEnabled || fallback, recorder != nil, !busy, let screen = NSScreen.main else {
             hidePanel(); return
         }
         let panel = hud ?? DictationPanel(screen:screen,owner:self)
@@ -200,6 +206,12 @@ struct FnGesture {
         send.target = self; send.state = autoEnter ? .on : .off
         let option = menu.addItem(withTitle:"Плашка внизу экрана",action:#selector(toggleHUD(_:)),keyEquivalent:"")
         option.target = self; option.state = hudEnabled ? .on : .off
+        let modes=NSMenu()
+        for (i,title) in ["В окне редактора","Прямо в поле · без Enter"].enumerated() {
+            let item=modes.addItem(withTitle:title,action:#selector(selectInput(_:)),keyEquivalent:"")
+            item.tag=i; item.target=self; item.state = (i==1)==UserDefaults.standard.bool(forKey:"directInput") ? .on : .off
+        }
+        menu.addItem(withTitle:"Способ ввода",action:nil,keyEquivalent:"").submenu=modes
         let models=NSMenu()
         for (index,title) in ["GigaAM v4", "TinyASR · Telegram"].enumerated() {
             let item=models.addItem(withTitle:title,action:#selector(selectModel(_:)),keyEquivalent:"")
@@ -310,6 +322,9 @@ struct FnGesture {
         guard tap != nil else { enable(); return }
         hidePanel(); requestedEnter = false
         destination = Delivery()
+        let requested=UserDefaults.standard.bool(forKey:"directInput")
+        directActive=requested && destination?.beginDirect()==true
+        directFailed=false; fallback=requested && !directActive
         do {
             target = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let r = Capture(), decoder = speech
@@ -320,6 +335,12 @@ struct FnGesture {
                     DispatchQueue.main.async { [weak self] in
                         guard let self, self.generation == id, self.recorder != nil else { return }
                         self.partial = self.manuscript.accept(text)
+                        if self.directActive {
+                            if !self.partial.isEmpty && self.destination?.direct(self.partial) != true {
+                                self.directFailed=true; self.stop()
+                            }
+                            return
+                        }
                         if self.hud?.text.hasMarkedText() != true { self.updateHUD() }
                     }
                 }
@@ -327,7 +348,7 @@ struct FnGesture {
             limit = Timer.scheduledTimer(withTimeInterval:3600,repeats:false) { [weak self] _ in
                 DispatchQueue.main.async { if self?.generation == id { self?.stop() } }
             }
-            recorder = r; show("Запись", "🔴 Fn²")
+            recorder = r; show(directActive ? "Запись прямо в поле" : fallback ? "Для этого поля открыт редактор" : "Запись", "🔴 Fn²")
             if !IsSecureEventInputEnabled(), let pid = target,
                NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
                 hud?.beginEditing()
@@ -347,6 +368,16 @@ struct FnGesture {
             DispatchQueue.main.async {
                 let recovered = self.partial
                 self.busy = false; self.partial = ""
+                if self.directActive {
+                    self.directActive=false
+                    defer {self.destination=nil}
+                    let final=(try? result.get()) ?? ""
+                    self.lastText=final.isEmpty ? recovered : final
+                    guard !bad, !self.directFailed, !final.isEmpty, self.destination?.direct(final)==true else {
+                        self.show(self.lastText.isEmpty ? "Речь не распознана" : "Ввод остановлен · проверьте текст · копия в меню", "Fn !");return
+                    }
+                    self.show("Введено · без Enter");return
+                }
                 if bad {
                     let saved = (try? result.get()).flatMap { $0.isEmpty ? nil : self.manuscript.accept($0) } ?? recovered
                     self.recover(saved,"Ошибка звука · текст неполный"); return
@@ -387,7 +418,7 @@ struct FnGesture {
               let temporary = PasteLease(recipient.pasteText(text)) else {
             recover(text,"Поле недоступно"); return
         }
-        let send = requestedEnter && autoEnter && recipient.allowsSubmit
+        let send = !fallback && requestedEnter && autoEnter && recipient.allowsSubmit
         if send { recipient.prepare() }
         guard recipient.matches() && temporary.unchanged else {
             destination = nil
@@ -452,7 +483,7 @@ if CommandLine.arguments.contains("--focus-test") {
         _ = NSApplication.shared
         let voice = Voice(); voice.setupMenu()
         let items = voice.icon.menu!.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Модель", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Выйти"])
+        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Способ ввода", "Модель", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Выйти"])
         print("Menu:",items)
         Manuscript.check(); DictationPanel.check(voice)
     }

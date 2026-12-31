@@ -93,6 +93,46 @@ import Carbon.HIToolbox
         if id == "com.apple.Terminal" { return pi == nil }
         return id.lowercased().contains("iterm") || id.lowercased().contains("ghostty")
     }
+    private var expected: NSString?
+    private var anchor = 0, written = 0
+    private func selection() -> CFRange? {
+        guard let v=Self.value(field,kAXSelectedTextRangeAttribute), CFGetTypeID(v)==AXValueGetTypeID() else { return nil }
+        var r=CFRange()
+        guard AXValueGetValue(v as! AXValue,.cfRange,&r) else { return nil }; return r
+    }
+    private func snapshot() -> NSString? {
+        guard matches(), let s=Self.value(field,kAXValueAttribute) as? NSString, s.length<=65535 else {return nil}
+        return s
+    }
+    func beginDirect() -> Bool {
+        guard !terminal, !plainTerminal, let role=Self.value(field,kAXRoleAttribute) as? String,
+              [kAXTextAreaRole,kAXTextFieldRole].contains(role) else {return false}
+        for attr in [kAXSelectedTextRangeAttribute,kAXSelectedTextAttribute] {
+            var writable:DarwinBoolean=false
+            guard AXUIElementIsAttributeSettable(field,attr as CFString,&writable) == .success, writable.boolValue else {return false}
+        }
+        guard let text=snapshot(),let r=selection(),r.length==0,r.location>=0,r.location<=text.length else {return false}
+        expected=text; anchor=r.location; return true
+    }
+    func direct(_ text:String) -> Bool {
+        guard let old=expected,let now=snapshot(),now.isEqual(to:old as String),let caret=selection(),caret.location==anchor+written,caret.length==0 else {return false}
+        let range=NSRange(location:anchor,length:written)
+        let next=old.replacingCharacters(in:range,with:text) as NSString
+        guard next.length<=65535 else { return false }
+        if next.isEqual(to:old as String) {return true}
+        let previous=old.substring(with:range)
+        let append=text.utf16.starts(with:previous.utf16)
+        let change=append ? (text as NSString).substring(from:written) : text
+        var r=CFRange(location:append ? anchor+written : anchor,length:append ? 0 : written)
+        if !append {
+            guard let v=AXValueCreate(.cfRange,&r),AXUIElementSetAttributeValue(field,kAXSelectedTextRangeAttribute as CFString,v) == .success else {return false}
+        }
+        guard let check=snapshot(),check.isEqual(to:old as String),let sel=selection(),sel.location==r.location,sel.length==r.length,
+              AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,change as CFString) == .success else {return false}
+        written=text.utf16.count; expected=next
+        guard let after=snapshot(),after.isEqual(to:next as String),let end=selection() else {return false}
+        return end.length==0 && end.location==anchor+written
+    }
     var allowsSubmit: Bool { !plainTerminal }
     func pasteText(_ text:String) -> String {
         plainTerminal ? Self.singleLine(text) : text

@@ -65,10 +65,11 @@ def run():
     kernel.CreateMutexW.restype=w.HANDLE
     mutex=kernel.CreateMutexW(None,False,'Local\\FnSquared.Dictation')
     if not mutex or c.get_last_error()==183: raise RuntimeError('Fn² уже запущена. Проверьте область уведомлений.')
-    from live import Live
+    from live import Live,Direct
     live=Live(); review=False; intent=0
     user.SetForegroundWindow.argtypes=[w.HWND]
     pref=Path(os.environ['LOCALAPPDATA'])/'FnSquared'/'tiny'
+    direct_pref=pref.with_name('direct'); direct_mode=direct_pref.exists(); direct=None
     model='tiny' if pref.exists() else 'giga'
     labels={'giga':'GigaAM v4','tiny':'TinyASR · Telegram'}
     engine=recognizer(model)
@@ -97,6 +98,9 @@ def run():
     updates=Updates(events)
     idle,red,wait = [picture(col) for col in ('#3730a3','#dc2626','#b45309')]
     icon = pystray.Icon('FnSquared',idle,'Fn² · '+shortcut.name,pystray.Menu(
+        pystray.MenuItem('Способ ввода',pystray.Menu(
+            pystray.MenuItem('В окне редактора',enqueue('editor'),radio=True,checked=lambda item:not direct_mode),
+            pystray.MenuItem('Прямо в поле',enqueue('direct'),radio=True,checked=lambda item:direct_mode))),
         pystray.MenuItem('Модель',pystray.Menu(
             pystray.MenuItem(labels['giga'],enqueue('giga'),radio=True,checked=lambda item:model=='giga'),
             pystray.MenuItem(labels['tiny'],enqueue('tiny'),radio=True,checked=lambda item:model=='tiny'))),
@@ -121,6 +125,15 @@ def run():
             except queue.Empty: continue
             if action=='exit': break
             if updates.installing: continue
+            if action in ('direct','editor'):
+                if busy: icon.notify('Сначала завершите диктовку.'); continue
+                try:
+                    direct_pref.parent.mkdir(parents=True,exist_ok=True)
+                    if action=='direct': direct_pref.touch()
+                    else: direct_pref.unlink(missing_ok=True)
+                    direct_mode=action=='direct';icon.update_menu()
+                except OSError: icon.notify('Не удалось записать настройки.')
+                continue
             if action in labels:
                 if busy: icon.notify('Сначала завершите диктовку.'); continue
                 if action==model or not updates.enter(): continue
@@ -152,7 +165,9 @@ def run():
                 except Exception: icon.notify('Буфер обмена недоступен')
                 continue
             if action=='partial':
-                if intent!=3: live.render(value)
+                if direct is not None:
+                    if value and not direct.failed and not direct.write(value) and mic: events.put(('stop',None))
+                elif intent!=3: live.render(value)
                 continue
             if action in ('toggle','stop') and mic:
                 mic.stop(); mic.close(); mic=None; audio.put(None)
@@ -160,7 +175,11 @@ def run():
             elif action=='toggle' and not busy:
                 if not updates.enter(): continue
                 origin=target(); audio=queue.Queue(); lost=threading.Event();intent=0
-                if not live.start(origin,labels[model]):
+                direct=None
+                if direct_mode and origin:
+                    try: direct=Direct(user,target,origin)
+                    except (ValueError,OSError): pass
+                if direct is None and not live.start(origin,labels[model]):
                     updates.leave();icon.notify('Не удалось открыть окно диктовки.');continue
                 def capture(data,frames,timing,status):
                     if status: lost.set()
@@ -176,6 +195,11 @@ def run():
             elif action in ('error','final') or (review and action in ('confirm','toggle')):
                 if mic: mic.close(); mic=None
                 icon.icon=idle; icon.title='Fn² · '+shortcut.name
+                if direct is not None:
+                    last=(value if action=='final' else '') or direct.text
+                    if action=='error' or not value or lost.is_set() or not direct.write(value):
+                        icon.notify('Проверьте ввод · итог в меню Fn²' if last else 'Речь не распознана')
+                    direct=None;busy=False;updates.leave();continue
                 if action=='final' and intent!=3: live.render(value)
                 if not review and intent!=3 and (action=='error' or live.doc.review or lost.is_set() or time.monotonic()-started>=180):
                     live.dll.live_show(None,'Проверьте текст · вставка только по кнопке')

@@ -6,8 +6,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 FEED=b'https://raw.githubusercontent.com/dimko33-lang/fn/main/updates/windows.xml'
 PUBLIC_KEY=b'ogk9U+RPac/ktLWZqIt7G9rD7jxCAML+bLjKwTOo+PY='
-BUILD=22
-VERSION='3.4'
+BUILD=23
+VERSION='3.5'
 
 def stage(archive,root=ROOT):
     if root.is_symlink() or root.name.casefold()!='fn' or not (root/'Fn.exe').is_file():
