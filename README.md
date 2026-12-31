@@ -1,5 +1,7 @@
 # Fn² — Файнтюнинг кожаного
 
+**Fn² 3.2 · Предварительная версия** — [Скачать для Mac (сборка 20)](https://github.com/dimko33-lang/fn/releases/download/v3.2.0-preview.20/fn-macos-universal.zip) · [Скачать для Windows (Alpha 2)](https://github.com/dimko33-lang/fn/releases/download/v3.2.0-preview.20/fn-windows-x64.zip)
+
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
 
@@ -35,8 +37,8 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
-| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · Preview 20](https://github.com/dimko33-lang/fn/releases/download/v3.2.0-preview.20/fn-macos-universal.zip) |
-| Windows 10/11 · x64 | **Правый Ctrl** | [Windows · Alpha 2](https://github.com/dimko33-lang/fn/releases/download/v3.2.0-preview.20/fn-windows-x64.zip) |
+| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.2 Preview 20](https://github.com/dimko33-lang/fn/releases/download/v3.2.0-preview.20/fn-macos-universal.zip) |
+| Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.2 Alpha 2](https://github.com/dimko33-lang/fn/releases/download/v3.2.0-preview.20/fn-windows-x64.zip) |
 
 ## Назначить клавишу
 
@@ -70,7 +72,11 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Сборка 20 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
 
-## Что нового в 3.1
+## Что нового в 3.2
+
+В меню Fn² появился пункт **«Назначить клавишу…»**. Выбранная клавиша сохраняется после перезапуска. На Windows по умолчанию используется правый Ctrl, на Mac — Fn.
+
+### Как работает распознавание
 
 Fn² показывает слова по ходу речи. Теперь для этого используется только нативный стриминг GigaAM v4 с контекстом 320 мс. Переключать режимы больше не нужно. Отдельного повторного распознавания всей фразы после остановки нет.
 
