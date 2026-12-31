@@ -35,7 +35,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.2.0-alpha.3/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка TinyASR.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.2.1-alpha.4/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка TinyASR.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
