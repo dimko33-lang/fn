@@ -1,5 +1,5 @@
 """Local GigaAM v4 E2E RNN-T. 16 kHz PCM in, stateful ONNX inference; no network."""
-import sys,struct,json,wave,time,resource
+import sys,struct,json,wave,time
 from pathlib import Path
 import os
 # The 64x161 mel filter is tiny: BLAS thread pools would spin between packets.
@@ -30,7 +30,7 @@ class Engine:
     def __init__(self,ms=320,threads=5):
         self.front=graph('frontend',1); self.step=graph('step',threads)
         self.decoder=graph('decoder',1); self.joint=graph('joint',1)
-        self.pieces=(MODEL/'pieces.txt').read_text().splitlines()
+        self.pieces=(MODEL/'pieces.txt').read_text(encoding='utf-8').splitlines()
         assert len(self.pieces)==BLANK
         self.reset(ms)
     def reset(self,ms=None):
@@ -38,15 +38,15 @@ class Engine:
             assert ms in (160,320,640)
             self.context=np.array([ms//40],dtype=np.int64); self.frames=ms//10
         self.audio=b''; self.fstate=self.front.zeros(2); self.cache=self.step.zeros(5)
-        self.position=np.array([0]); self.valid=np.array([0]); self.tokens=[]
-        self.pred,self.h,self.c=self.decoder(np.array([[BLANK]]),np.zeros((1,1,320),'f'),np.zeros((1,1,320),'f'))
+        self.position=np.array([0],dtype=np.int64); self.valid=np.array([0],dtype=np.int64); self.tokens=[]
+        self.pred,self.h,self.c=self.decoder(np.array([[BLANK]],dtype=np.int64),np.zeros((1,1,320),'f'),np.zeros((1,1,320),'f'))
     def block(self,raw,n):
         x=np.frombuffer(raw,'<i2').astype('f')/32768
         windows=np.lib.stride_tricks.sliding_window_view(x,320)[::160][:n]
         spec=np.abs(np.fft.rfft(windows*HANN,axis=1))**2
         features=np.zeros((1,64,self.frames),'f')
         features[0,:,:n]=np.log(np.clip(mel@spec.T,1e-9,1e9))
-        pre,counts,*self.fstate=self.front(features,np.array([n]),*self.fstate)
+        pre,counts,*self.fstate=self.front(features,np.array([n],dtype=np.int64),*self.fstate)
         enc,length,self.position,self.valid,*self.cache=self.step(pre,counts,self.context,self.position,self.valid,*self.cache)
         for i in range(int(length[0])):
             frame=np.ascontiguousarray(enc[:,:,i:i+1])
@@ -54,7 +54,7 @@ class Engine:
                 k=int(self.joint(frame,self.pred.transpose(0,2,1))[0].argmax())
                 if k==BLANK: break
                 self.tokens.append(self.pieces[k])
-                self.pred,self.h,self.c=self.decoder(np.array([[k]]),self.h,self.c)
+                self.pred,self.h,self.c=self.decoder(np.array([[k]],dtype=np.int64),self.h,self.c)
     def feed(self,raw,final=False):
         self.audio+=raw
         old=len(self.tokens)
@@ -76,6 +76,10 @@ class SpeechGate:
     # Silero consumes 512 samples (32 ms) per score. Keep a short pre-roll so
     # requiring four speech frames does not remove a word's initial consonant.
     def __init__(self):
+        if sys.platform == 'win32':
+            native=ROOT/'native'
+            self.dll_dir=os.add_dll_directory(str(native))
+            os.environ['TRANSCRIBE_LIBRARY']=str(native/'transcribe.dll')
         import transcribe_cpp as tc
         weights=ROOT/'silero.gguf'
         self.model=tc.Model(weights,backend='cpu')
@@ -130,6 +134,7 @@ def serve(engine):
 
 if __name__=='__main__':
     if '--bench' in sys.argv:
+        import resource  # macOS benchmark only
         with wave.open(str(ROOT.parent/'bench/sample.wav')) as w: raw=w.readframes(w.getnframes())
         start=time.perf_counter(); engine=Engine(320,int(sys.argv[2])); print('load',time.perf_counter()-start)
         for ms in (320,160,640):

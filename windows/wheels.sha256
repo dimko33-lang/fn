@@ -1,0 +1,9 @@
+51392eae71afec0d0c8fb1a53b204dbb3bcabcb3c9b807eedf3e1e6ccf2de903  cffi-1.17.1-cp312-cp312-win_amd64.whl
+08beddf13648eb95f8d867350f6a018a4be2e5ad54c8d8caed89ebca558b2818  numpy-1.26.4-cp312-cp312-win_amd64.whl
+25de5214923ce941a3523739d34a520aac30f21e631de53bba9174dc9c004435  onnxruntime-1.23.2-cp312-cp312-win_amd64.whl
+a6444696fce635783440b7f7a9fc24b3ad10a9ea3f0ab66c5905be1c19ccf17d  pillow-11.3.0-cp312-cp312-win_amd64.whl
+c3702b6d3dd8c7abc1afa565d7e63d53a1d0bd86cdc24edd75470f4de499cfcc  pycparser-2.22-py3-none-any.whl
+a0c2229d02cf87207297c22d86ffc57c86c227517b038c0d3c59df79295ac617  pystray-0.19.5-py2.py3-none-any.whl
+4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274  six-1.17.0-py2.py3-none-any.whl
+e18944b767d2dac3771a7771bdd7ff7d3acd7d334e72c4bedab17d1aed5dbc22  sounddevice-0.5.2-py3-none-win_amd64.whl
+332a5bd73a62b6d63d6b2f06e4b52d9b3c2322de3674ba34609e75947cfae6b1  transcribe_cpp-0.6.0-py3-none-any.whl
