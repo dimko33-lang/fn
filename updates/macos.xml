@@ -5,15 +5,15 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Fn²</title>
         <sparkle:bundleIdentifier>app.fnsquared.preview</sparkle:bundleIdentifier>
         <item>
-            <title>3.5.1</title>
-            <pubDate>Thu, 31 Dec 2026 20:54:31 +0300</pubDate>
-            <sparkle:version>24</sparkle:version>
-            <sparkle:shortVersionString>3.5.1</sparkle:shortVersionString>
+            <title>3.5.2</title>
+            <pubDate>Thu, 31 Dec 2026 21:04:30 +0300</pubDate>
+            <sparkle:version>25</sparkle:version>
+            <sparkle:shortVersionString>3.5.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/dimko33-lang/fn/releases/download/v3.5.1-preview.24/fn-macos-universal.zip" length="307106803" type="application/octet-stream" sparkle:edSignature="NqZ52bz7nHIL2pgIN7Nk8hlaBy2eGsWGgJVCce9CFF5BStdby70zmbgttoC8LAtK69Ni3yRHG0ImnpKCROVRBA=="></enclosure>
+            <enclosure url="https://github.com/dimko33-lang/fn/releases/download/v3.5.2-preview.25/fn-macos-universal.zip" length="307108344" type="application/octet-stream" sparkle:edSignature="TSVzOLfehXub5whhTqS/Q9QrFqDo6hquAsFq7E00d66xMWScm7JL3tM46PR/VDJcZuxj1qJs/5YR/gZcemMEAw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: z9LAC9v65SNZ9uCR0YB+Q6XoqJLesaMOX8aumPNJ/xLOsdyz9s6xxIeeso4ZK6zrl3feOcqWlXTJTErFqSUQDw==
+edSignature: hnRSt+qLhqhMaaxOjuUkbRikX+xQ0uKw6N19Jfto2/nTTwfA7SKANBNHcEhBdyPH4QfU6rpn25nMhORWZSfgDA==
 length: 1136
 -->
