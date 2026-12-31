@@ -148,9 +148,11 @@ import Carbon.HIToolbox
         guard let text=snapshot(),let r=selection(),r.length==0,r.location>=0,r.location<=text.length else {return false}
         expected=text; anchor=r.location; return true
     }
-    func direct(_ text:String, final:Bool=false) -> Bool {
+    var debounceTail:Bool {stream != nil && UserDefaults.standard.bool(forKey:"useTiny")}
+    func direct(_ text:String, final:Bool=false, flush:Bool=false) -> Bool {
         if stream != nil {
-            guard let addition=stream?.next(Self.singleLine(text),final:final) else {return false}
+            let hold=debounceTail && !flush
+            guard let addition=stream?.next(Self.singleLine(text),final:final,holdTail:hold) else {return false}
             if addition.isEmpty {return true}
             guard matches(),Self.canType(selection(),replacing:replacement),activity==Self.inputCounts(),
                   CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift,.maskCommand,.maskAlternate,.maskControl]).isEmpty else {return false}
@@ -309,22 +311,30 @@ import Carbon.HIToolbox
         precondition(!canType(selected,replacing:nil) && canType(caret,replacing:nil))
         precondition(!canType(nil,replacing:selected))
         var words=WordStream()
-        precondition(words.next("Добрый",final:false)=="")
-        precondition(words.next("Добрый ден",final:false)=="Добрый")
-        precondition(words.next("Добрый день!",final:true)==" день!")
+        precondition(words.next("Добрый",final:false)=="Добрый")
+        precondition(words.next("Добрый ден",final:false)==" ден")
+        precondition(words.next("Добрый день!",final:true)=="ь!")
         precondition(words.next("Вечер",final:true)==nil)
         var revised=WordStream()
-        precondition(revised.next("В лесу",final:false)=="В")
-        precondition(revised.next("В лесу гуляем",final:false)==" лесу")
-        precondition(revised.next("В, лесу гуляем.",final:true)==" гуляем." && revised.revised)
+        precondition(revised.next("В лесу",final:false)=="В лесу")
+        precondition(revised.next("В лесу гуляем",final:false)==" гуляем")
+        precondition(revised.next("В, лесу гуляем дальше.",final:true)==" дальше." && revised.revised)
+        var tail=WordStream()
+        precondition(tail.next("который ты ска",final:false)=="который ты ска")
+        precondition(tail.next("который ты сказал",final:false)=="зал")
+        precondition(tail.next("который ты сказал",final:true)=="")
+        var tiny=WordStream()
+        precondition(tiny.next("ты сказал.",final:false,holdTail:true)=="ты")
+        precondition(tiny.next("ты сказал.",final:false)==" сказал")
+        precondition(tiny.next("ты сказал дальше.",final:true)==" дальше.")
         var changed=WordStream()
-        precondition(changed.next("Я вышел на",final:false)=="Я вышел")
-        precondition(changed.next("Я вышла на улицу",final:false)==" на" && changed.revised)
-        precondition(changed.next("Я вышла на улицу и",final:false)==" улицу")
+        precondition(changed.next("Я вышел на",final:false,holdTail:true)=="Я вышел")
+        precondition(changed.next("Я вышла на улицу",final:false,holdTail:true)==" на" && changed.revised)
+        precondition(changed.next("Я вышла на улицу и",final:false,holdTail:true)==" улицу")
         precondition(changed.next("Я вышла на улицу и пошла домой.",final:true)==" и пошла домой.")
         var shifted=WordStream()
-        precondition(shifted.next("Будем гулять в лесу завтра",final:false)=="Будем гулять в лесу")
-        precondition(shifted.next("Мы будем гулять в лесу завтра утром",final:false)==" завтра")
+        precondition(shifted.next("Будем гулять в лесу завтра",final:false,holdTail:true)=="Будем гулять в лесу")
+        precondition(shifted.next("Мы будем гулять в лесу завтра утром",final:false,holdTail:true)==" завтра")
         precondition(shifted.next("Мы будем гулять в лесу завтра утром.",final:true)==" утром.")
         precondition(singleLine("Привет\nмир\r\t!")=="Привет мир  !")
         precondition(singleLine("текст 🐿️")=="текст 🐿️")

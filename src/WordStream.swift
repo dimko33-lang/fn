@@ -9,11 +9,21 @@ struct WordStream {
     private static func key(_ word:String) -> String {
         word.lowercased().trimmingCharacters(in:.punctuationCharacters)
     }
-    mutating func next(_ text:String, final:Bool) -> String? {
-        let words=text.split(whereSeparator:{$0.isWhitespace}).map(String.init)
+    mutating func next(_ text:String, final:Bool, holdTail:Bool=false) -> String? {
+        var words=text.split(whereSeparator:{$0.isWhitespace}).map(String.init)
+        // TinyASR supplies a provisional sentence ending on each update.
+        // Send the word now, but don't type a period after every partial.
+        if !final, var tail=words.last {
+            while let c=tail.last, ".,!?;:…".contains(c) {tail.removeLast()}
+            if tail.isEmpty {words.removeLast()} else {words[words.count-1]=tail}
+        }
         guard !words.isEmpty else {return final && boundary>0 ? nil : ""}
         var extra=""
-        if boundary>0 && !words.starts(with:previous.prefix(boundary)) {
+        // Fast path for growing tokens: «ска» → «сказал» types just «зал».
+        if boundary>0, words.count>=boundary, words.starts(with:previous.prefix(boundary-1)),
+           words[boundary-1].hasPrefix(previous[boundary-1]) {
+            extra=String(words[boundary-1].dropFirst(previous[boundary-1].count))
+        } else if boundary>0 {
             // Locate a surviving stretch at or immediately after the boundary.
             // A replacement with no unique match consumes the same word slots;
             // it must not block all subsequent words for the rest of the session.
@@ -36,9 +46,7 @@ struct WordStream {
             if after.hasPrefix(before) {extra=String(after.dropFirst(before.count))}
             else {revised=true}
         }
-        // Only the open word is held back. Do not wait for another complete
-        // sentence match after a punctuation, case or inflection correction.
-        let limit=final ? words.count : words.count-1
+        let limit=holdTail && !final ? words.count-1 : words.count
         previous=words
         guard limit>boundary else {return extra}
         let chunk=words[boundary..<limit].joined(separator:" ")

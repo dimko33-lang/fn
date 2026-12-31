@@ -176,6 +176,7 @@ struct FnGesture {
         show(reason + (copied ? " · текст в буфере, ⌘V" : " · текст сохранён в меню Fn²"))
     }
     private var directActive=false, directFailed=false, fallback=false
+    private var tailRevision=0
     @objc func selectInput(_ item:NSMenuItem) {
         guard !busy, recorder==nil else {return}
         UserDefaults.standard.set(item.tag==1,forKey:"directInput")
@@ -336,8 +337,19 @@ struct FnGesture {
                         guard let self, self.generation == id, self.recorder != nil else { return }
                         self.partial = self.manuscript.accept(text)
                         if self.directActive {
+                            self.tailRevision+=1
+                            let revision=self.tailRevision
                             if !self.partial.isEmpty && self.destination?.direct(self.partial) != true {
                                 self.directFailed=true; self.stop()
+                            } else if self.destination?.debounceTail==true && !self.partial.isEmpty {
+                                // Tiny often guesses a different final word on the next frame.
+                                DispatchQueue.main.asyncAfter(deadline:.now()+0.38) { [weak self] in
+                                    guard let self, self.generation==id, self.recorder != nil, self.directActive,
+                                          self.tailRevision==revision else {return}
+                                    if self.destination?.direct(self.partial,flush:true) != true {
+                                        self.directFailed=true;self.stop()
+                                    }
+                                }
                             }
                             return
                         }
