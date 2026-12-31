@@ -6,7 +6,7 @@ struct Failure: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
 }
-func replay(_ url: URL, live:Bool, speech:Speech, native:Bool) throws {
+func replay(_ url: URL, live:Bool, speech:Speech) throws {
     let file = try AVAudioFile(forReading:url, commonFormat:.pcmFormatInt16, interleaved:false)
     let fmt = file.processingFormat
     guard fmt.sampleRate == 16000, fmt.channelCount == 1, file.length > 0, file.length <= 16000*601,
@@ -18,7 +18,7 @@ func replay(_ url: URL, live:Bool, speech:Speech, native:Bool) throws {
     let data = Data(bytes:samples[0], count:Int(buffer.frameLength)*2)
     let sem = DispatchSemaphore(value:0)
     var loaded = false
-    speech.mode(native) { loaded = $0; sem.signal() }; sem.wait()
+    speech.preload { loaded = $0; sem.signal() }; sem.wait()
     guard loaded else { throw Failure("Движок не загрузился") }
     let start = ProcessInfo.processInfo.systemUptime
     speech.reset()
@@ -108,31 +108,6 @@ struct FnGesture {
     var tap: CFMachPort?
     var recorder: Capture?
     let speech = Speech()
-    private var modeItems = [NSMenuItem]()
-    private var loading = false
-    private var native = false
-    @objc func selectMode(_ item:NSMenuItem) {
-        guard !loading && !busy && recorder == nil else { NSSound.beep(); return }
-        if native != (item.tag == 1) { loadMode(item.tag == 1) }
-    }
-    private func loadMode(_ requested:Bool, initial:Bool = false) {
-        loading = true
-        if !initial { show("Загрузка модели…", "Fn² …") }
-        speech.mode(requested) { [weak self] ok in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.loading = false
-                if ok {
-                    self.native = requested
-                    UserDefaults.standard.set(requested,forKey:"useNative")
-                }
-                for item in self.modeItems { item.state = (item.tag == 1) == self.native ? .on : .off }
-                guard self.recorder == nil && !self.busy else { return }
-                if !ok { self.show("Не удалось загрузить модель · оставлен прежний режим", "Fn² !") }
-                else if !initial { self.show(requested ? "Нативный стриминг · 320 мс" : "Обычный режим · с уточнением") }
-            }
-        }
-    }
     var generation = 0
     var partial = ""
     private var manuscript = Manuscript()
@@ -206,11 +181,6 @@ struct FnGesture {
         let copy = NSMenuItem(title:"Скопировать последнюю диктовку",action:#selector(copyLast),keyEquivalent:"")
         copy.target = self
         menu.insertItem(copy, at:2)
-        for (index,title) in ["Обычный · с уточнением", "Нативный стриминг"].enumerated() {
-            let item = NSMenuItem(title:title,action:#selector(selectMode(_:)),keyEquivalent:"")
-            item.tag = index; item.target = self; menu.insertItem(item,at:1+index); modeItems.append(item)
-        }
-        menu.insertItem(.separator(),at:3)
         icon.menu = menu
     }
     func applicationDidFinishLaunching(_ note:Notification) {
@@ -218,8 +188,9 @@ struct FnGesture {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self,selector:#selector(otherExited(_:)),name:NSWorkspace.didTerminateApplicationNotification,object:nil)
         center.addObserver(self,selector:#selector(wake(_:)),name:NSWorkspace.didWakeNotification,object:nil)
-        UserDefaults.standard.register(defaults:["useNative":true])
-        loadMode(UserDefaults.standard.bool(forKey:"useNative"),initial:true)
+        speech.preload { [weak self] loaded in
+            if !loaded { DispatchQueue.main.async { self?.show("Не удалось загрузить GigaAM", "Fn² !") } }
+        }
         enable()
     }
     @objc func otherExited(_ note:Notification) {
@@ -434,15 +405,13 @@ if CommandLine.arguments.contains("--focus-test") {
         _ = NSApplication.shared
         let voice = Voice(); voice.setupMenu()
         let items = voice.icon.menu!.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-        precondition(items.count == 6 && items.last == "Выйти" && !items.contains("Открыть последнюю диктовку"))
+        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Выйти"])
         print("Menu:",items)
         Manuscript.check(); DictationPanel.check(voice)
     }
-} else if CommandLine.arguments.count == 3 && ["--test","--live-test","--native-test","--native-live-test","--switch-test"].contains(CommandLine.arguments[1]) {
+} else if CommandLine.arguments.count == 3 && ["--test","--live-test","--native-test","--native-live-test"].contains(CommandLine.arguments[1]) {
     let decoder = Speech(), flag = CommandLine.arguments[1]
-    for native in (flag == "--switch-test" ? [false,true,false] : [flag.contains("native")]) {
-        try replay(URL(fileURLWithPath:CommandLine.arguments[2]),live:flag.contains("live-test"),speech:decoder,native:native)
-    }
+    try replay(URL(fileURLWithPath:CommandLine.arguments[2]),live:flag.contains("live-test"),speech:decoder)
 } else {
     MainActor.assumeIsolated {
         let app = NSApplication.shared

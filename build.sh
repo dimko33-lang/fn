@@ -8,7 +8,7 @@ app="$stage/Fn².app"
 r="$app/Contents/Resources"
 mkdir -p "$r/runtime" "$app/Contents/MacOS"
 cp src/Info.plist "$app/Contents/"
-cp src/{FnVoice.icns,streaming.py,dictate.py} vendor/weights/{silero,gigaam-v4}.gguf "$r/"
+cp src/{FnVoice.icns,streaming.py} vendor/weights/silero.gguf "$r/"
 mkdir "$r/model"
 cp vendor/weights/model/{decoder.onnx,step.onnx,frontend.onnx,joint.onnx,pieces.txt} "$r/model/"
 for arch in arm64 x86_64; do
@@ -27,6 +27,6 @@ codesign --verify --strict "$app"
 "$exe" --panel-test
 "$exe" --delivery-test
 if [[ -n ${1:-} ]]; then
-  "$exe" --switch-test "$1" | awk '/^final / && NF>2 {n++} END {if(n!=3) exit 1;print "PASS: offline, streaming, offline"}'
+  "$exe" --test "$1" | awk '/^partial / && NF>2 {p++} /^final / && NF>2 {n++} END {if(!p || n!=1) exit 1;print "PASS: streaming partials and final"}'
 fi
 echo "$app"

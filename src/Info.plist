@@ -7,8 +7,8 @@
 <key>CFBundleName</key><string>Fn²</string>
 <key>CFBundleDisplayName</key><string>Fn²</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>18</string>
-<key>CFBundleShortVersionString</key><string>3.0</string>
+<key>CFBundleVersion</key><string>19</string>
+<key>CFBundleShortVersionString</key><string>3.1</string>
 <key>LSUIElement</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>Чтобы отличать открытые чаты Pi, FnVoice запрашивает у Терминала идентификатор активной вкладки (TTY).</string>
 <key>NSMicrophoneUsageDescription</key><string>Запись по Fn для локального распознавания речи GigaAM.</string>

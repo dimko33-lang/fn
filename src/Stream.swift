@@ -12,8 +12,7 @@ final class Worker {
         process = nil; input = nil; output = nil
     }
     deinit { close() }
-    var native = false
-    func start(draft:Bool = false) throws {
+    func start() throws {
         if process?.isRunning == true { return }
         close()
         let p = Process(), to = Pipe(), from = Pipe()
@@ -27,9 +26,8 @@ final class Worker {
         p.executableURL = runtime.appendingPathComponent("python/bin/python3.12")
         p.environment = ["TRANSCRIBE_LIBRARY":runtime.appendingPathComponent("libtranscribe.dylib").path,
                          "PATH":"/usr/bin:/bin", "LANG":"en_US.UTF-8"]
-        guard let script = Bundle.main.url(forResource:native ? "streaming" : "dictate",withExtension:"py") else { throw Failure("Нет модуля диктовки") }
-        if draft { p.qualityOfService = .utility }
-        p.arguments = ["-IB",script.path,draft ? "--draft" : "--offsets"]
+        guard let script = Bundle.main.url(forResource:"streaming",withExtension:"py") else { throw Failure("Нет модуля диктовки") }
+        p.arguments = ["-IB",script.path]
         p.standardInput = to; p.standardOutput = from; p.standardError = FileHandle.nullDevice
         try p.run(); process = p; input = to.fileHandleForWriting; output = from.fileHandleForReading
         guard try reply()[0] == "ready" else { throw Failure("Ошибка загрузки GigaAM") }
@@ -63,28 +61,17 @@ final class Worker {
 
 final class Speech {
     let queue = DispatchQueue(label:"FnVoice2.decoder",qos:.userInitiated)
-    private var worker = Worker()
-    private let draftQueue = DispatchQueue(label:"FnVoice2.preview",qos:.utility)
-    private let drafts = Worker()
-    private var revision = 0, committed = 0, lastDraft = 0
-    private var drafting = false, stable = ""
+    private let worker = Worker()
     private var failed = false
     private var backup = Data()
-    func mode(_ native:Bool, ready:@escaping(Bool)->Void) {
+    func preload(_ ready:@escaping(Bool)->Void) {
         queue.async {
-            self.revision += 1
-            self.draftQueue.async { self.drafts.close() }
-            let next = Worker(); next.native = native
-            do {
-                try next.start()
-                self.worker.close(); self.worker = next
-                ready(true)
-            } catch { next.close(); ready(false) }
+            do { try self.worker.start(); ready(true) }
+            catch { self.worker.close(); ready(false) }
         }
     }
     func reset() {
         queue.async {
-            self.revision += 1; self.committed = 0; self.lastDraft = 0; self.stable = ""
             self.backup = Data(); self.failed = false
             do { try self.worker.start(); _ = try self.worker.send() }
             catch { self.failed = true; self.worker.close() }
@@ -92,43 +79,18 @@ final class Speech {
     }
     func feed(_ pcm:Data, partial:@escaping(String)->Void) {
         guard !pcm.isEmpty else { return }
-        let captured = ProcessInfo.processInfo.systemUptime
         queue.async {
             self.backup.append(pcm)
             if self.failed { return }
             do {
                 let result = try self.worker.send(pcm)
-                if result[0].hasPrefix("base:"), let offset = Int(result[0].dropFirst(5)) {
-                    self.committed = offset; self.lastDraft = max(self.lastDraft,offset)
-                    self.stable = result[1]
-                    if offset > 0 && !self.stable.isEmpty { partial(self.stable) }
-                } else if result[0] == "partial" { partial(result[1]) }
-                if self.worker.native { return }
-                // Drafts are disposable. No queued backlog, and final recognition never waits for one.
-                let end = self.backup.count, base = self.committed, id = self.revision
-                guard !self.drafting, end-self.lastDraft >= 27200, end-base >= 25600, end-base <= 384000,
-                      ProcessInfo.processInfo.systemUptime-captured < 0.22 else { return }
-                self.drafting = true; self.lastDraft = end
-                let snapshot = self.backup.subdata(in:base..<end)
-                self.draftQueue.async {
-                    let preview: String
-                    do {
-                        try self.drafts.start(draft:true)
-                        preview = try self.drafts.send(snapshot)[1]
-                    } catch { self.drafts.close(); preview = "" }
-                    self.queue.async {
-                        self.drafting = false
-                        guard self.revision == id, self.committed == base, !preview.isEmpty else { return }
-                        partial(self.stable.isEmpty ? preview : self.stable + " " + preview)
-                    }
-                }
+                if result[0] == "partial" { partial(result[1]) }
             } catch { self.failed = true; self.worker.close() }
         }
     }
     func finish(_ done:@escaping(Result<String,Error>)->Void) {
         queue.async {
-            self.revision += 1
-            defer { self.backup = Data(); self.stable = "" }
+            defer { self.backup = Data() }
             for attempt in 0...1 {
                 do {
                     if self.failed {
