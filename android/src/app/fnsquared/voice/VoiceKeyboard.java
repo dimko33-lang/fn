@@ -16,6 +16,13 @@ public final class VoiceKeyboard extends InputMethodService {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Engine engine;
     private TextView status;
+    private Typing typing;
+    boolean prepareTyping(){
+        if(run==null)return true;
+        if(run.preview || run.stop || run.shown.isEmpty())return false;
+        // Keep the visible composition; discard late callbacks before the manual key.
+        cancel();idle();return true;
+    }
     private Button mic,mode,other;
     private boolean preview,allowed;
     private Run run;
@@ -29,7 +36,7 @@ public final class VoiceKeyboard extends InputMethodService {
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private Button key(LinearLayout row,String title,View.OnClickListener tap){
-        Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setTextSize(15);b.setOnClickListener(tap);b.setTextColor(0xffe6edf7);b.setBackgroundColor(0xff243046);
+        Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setTextSize(13);b.setPadding(dp(2),0,dp(2),0);b.setOnClickListener(tap);b.setTextColor(0xffe6edf7);b.setBackgroundColor(0xff243046);
         LinearLayout.LayoutParams lp=row.getOrientation()==LinearLayout.VERTICAL
                 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(68))
                 : new LinearLayout.LayoutParams(0,dp(54),1);
@@ -37,12 +44,14 @@ public final class VoiceKeyboard extends InputMethodService {
     }
     @Override public boolean onEvaluateFullscreenMode(){return false;}
     @Override public View onCreateInputView(){
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setBackgroundColor(0xff10151f);box.setPadding(dp(9),dp(6),dp(9),dp(8));
-        status=new TextView(this);status.setTextSize(16);status.setTextColor(0xffe6edf7);status.setPadding(dp(6),dp(4),dp(6),dp(6));status.setMaxLines(4);status.setMovementMethod(new android.text.method.ScrollingMovementMethod());box.addView(status);
-        mic=key(box,"",v->toggle());mic.setTextSize(21);mic.setTextColor(0xff10151f);
-        LinearLayout row=new LinearLayout(this);box.addView(row);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setBackgroundColor(0xff10151f);box.setPadding(0,dp(2),0,dp(2));
+        status=new TextView(this);status.setTextSize(16);status.setTextColor(0xffe6edf7);status.setPadding(dp(6),dp(4),dp(6),dp(6));status.setMaxLines(getResources().getConfiguration().orientation==2?2:4);status.setMovementMethod(new android.text.method.ScrollingMovementMethod());box.addView(status);
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);box.addView(row);
+        mic=key(row,"",v->toggle());mic.setTextSize(16);mic.setTextColor(0xff10151f);
         mode=key(row,"",v->{if(run!=null){cancel();idle();}else{preview=!preview;getSharedPreferences("mode",0).edit().putBoolean("preview",preview).apply();idle();}});
         other=key(row,"Клавиатуры",v->{cancel();idle();getSystemService(InputMethodManager.class).showInputMethodPicker();});
+        android.inputmethodservice.KeyboardView keys=(android.inputmethodservice.KeyboardView)getLayoutInflater().inflate(R.layout.keys,box,false);
+        typing=new Typing(this,keys);box.addView(keys);
         preview=getSharedPreferences("mode",0).getBoolean("preview",false);idle();return box;
     }
     private static boolean safe(EditorInfo e){
@@ -51,13 +60,14 @@ public final class VoiceKeyboard extends InputMethodService {
         return v!=InputType.TYPE_TEXT_VARIATION_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
     }
     @Override public void onStartInput(EditorInfo e,boolean restart){super.onStartInput(e,restart);cancel();allowed=safe(e);}
-    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);idle();}
-    @Override public void onFinishInputView(boolean finishing){cancel();super.onFinishInputView(finishing);}
+    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);idle();}
+    @Override public void onFinishInputView(boolean finishing){cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
     @Override public void onFinishInput(){cancel();super.onFinishInput();}
     @Override public void onWindowHidden(){cancel();super.onWindowHidden();}
     @Override public void onDestroy(){cancel();worker.execute(()->{if(engine!=null)engine.close();});worker.shutdown();super.onDestroy();}
     private void idle(){
         if(mic==null)return;
+        if(typing!=null)typing.view.setVisibility(View.VISIBLE);
         status.scrollTo(0,0);
         status.setText(!allowed?"Fn²  ·  Только обычные текстовые поля":preview?"Fn²  ·  Предпросмотр перед вставкой":"Fn²  ·  Текст сразу в поле");
         mic.setKeepScreenOn(false);mic.setEnabled(allowed);mic.setBackgroundColor(allowed?0xff97f0ce:0xff8792a6);
@@ -88,6 +98,7 @@ public final class VoiceKeyboard extends InputMethodService {
         Run r=new Run(field,preview);run=r;
         CharSequence before=field.getTextBeforeCursor(1,0);
         if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";
+        if(preview && typing!=null)typing.view.setVisibility(View.GONE);
         mic.setBackgroundColor(0xffff9578);mic.setText("■   Стоп");mic.setKeepScreenOn(true);mode.setText(preview?"Отменить":"Прервать");status.setText("Готовлю микрофон…");
         worker.execute(()->record(r));
     }

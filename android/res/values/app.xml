@@ -1,6 +1,7 @@
 <resources>
+    <dimen name="fn_key_height">49dp</dimen>
     <string name="name">Fn²</string>
-    <string name="voice">Русский · диктовка</string>
+    <string name="voice">Русский / English · диктовка</string>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#97F0CE</item>

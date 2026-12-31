@@ -24,8 +24,8 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(box);setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
-        label("Fn²   /   Голосовая клавиатура",25,0xff97f0ce);
-        label("Говорите по-русски. Слова появятся у курсора. Звук обрабатывается на устройстве, без интернета и записи в файл.",17,0xffe6edf7);
+        label("Fn²   /   Клавиатура и голос",25,0xff97f0ce);
+        label("Печатайте на русском и английском или нажмите «Говорить» для диктовки на русском. Кавычки и цифры — на клавише 123. Звук обрабатывается на устройстве, без интернета и записи в файл.",17,0xffe6edf7);
         mic=button("",v->{if(checkSelfPermission(RECORD_AUDIO)!=0)requestPermissions(new String[]{RECORD_AUDIO},1);});
         enable=button("",v->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         button("3   Выбрать Fn²",v->manager.showInputMethodPicker());
@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
         EditText test=new EditText(this);test.setHint("Коснитесь здесь и нажмите «Говорить»");test.setMinLines(3);test.setGravity(Gravity.TOP);test.setSaveEnabled(false);box.addView(test);
         label("Нажмите «Стоп», чтобы оставить текст. «Клавиатуры» вернёт выбор обычной клавиатуры. Если приложение повторяет слова, выберите «Предпросмотр» до начала диктовки.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
         button("Настройки приложения",v->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));
-        label("Fn²  0.1.1  ·  TinyASR  ·  Русский  ·  ARM64",13,0xff97f0ce);refresh();
+        label("Fn²  0.2.0  ·  AOSP SoftKeyboard + TinyASR  ·  ARM64",13,0xff97f0ce);refresh();
     }
     private void refresh(){
         mic.setText(checkSelfPermission(RECORD_AUDIO)==0?"✓   Микрофон разрешён":"1   Разрешить микрофон");

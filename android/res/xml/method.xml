@@ -1,3 +1,3 @@
 <input-method xmlns:android="http://schemas.android.com/apk/res/android" android:settingsActivity="app.fnsquared.voice.MainActivity" android:supportsSwitchingToNextInputMethod="true">
-    <subtype android:imeSubtypeLocale="ru_RU" android:languageTag="ru-RU" android:imeSubtypeMode="voice" android:label="@string/voice" />
+    <subtype android:imeSubtypeLocale="ru_RU" android:languageTag="ru-RU" android:imeSubtypeMode="keyboard" android:label="@string/voice" />
 </input-method>

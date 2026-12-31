@@ -1,0 +1,5 @@
+Android Open Source Project — SoftKeyboard sample
+Copyright (C) 2008-2009 The Android Open Source Project
+https://android.googlesource.com/platform/development/+/refs/heads/main/samples/SoftKeyboard/
+Apache License 2.0 (AOSP-LICENSE.txt in APK).
+Fn² changes: adapted QWERTY layout and key dispatch, Russian and symbol layers, TinyASR dictation, no suggestions or learning.
