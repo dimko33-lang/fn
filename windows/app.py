@@ -88,23 +88,39 @@ def run():
         root=tk.Tk(); root.withdraw()
         try: root.clipboard_clear(); root.clipboard_append(last); root.update()
         finally: root.destroy()
+    from updates import Updates
+    updates=Updates(events)
     idle,red,wait = [picture(col) for col in ('#3730a3','#dc2626','#b45309')]
     icon = pystray.Icon('FnSquared',idle,'Fn² · '+shortcut.name,pystray.Menu(
         pystray.MenuItem('Назначить клавишу…',enqueue('choose')),
         pystray.MenuItem('Скопировать последнюю диктовку',enqueue('copy')),
+        pystray.MenuItem('Проверить обновления…',enqueue('update')),
+        pystray.MenuItem('Проверять раз в сутки',enqueue('daily'),checked=lambda item:updates.daily),
         pystray.MenuItem('Выйти',enqueue('exit'))))
     threading.Thread(target=icon.run,daemon=True).start()
     msg=w.MSG()
     try:
         while True:
+            updates.tick()
             if user.PeekMessageW(c.byref(msg),None,0x312,0x312,1): events.put(('toggle',None))
             if mic and time.monotonic()-started>180: events.put(('stop',None))
             try: action,value=events.get(timeout=0.025)
             except queue.Empty: continue
             if action=='exit': break
+            if updates.installing: continue
+            if action=='update':
+                if busy: icon.notify('Сначала завершите диктовку.'); continue
+                updates.check(); continue
+            if action=='daily':
+                try: updates.toggle(); icon.update_menu()
+                except OSError: icon.notify('Не удалось записать настройки.')
+                continue
             if action=='choose':
                 if busy: icon.notify('Сначала завершите диктовку.'); continue
-                shortcut.choose(); icon.title='Fn² · '+shortcut.name; continue
+                if not updates.enter(): continue
+                try: shortcut.choose(); icon.title='Fn² · '+shortcut.name
+                finally: updates.leave()
+                continue
             if action=='copy':
                 try: copy()
                 except Exception: icon.notify('Буфер обмена недоступен')
@@ -113,6 +129,7 @@ def run():
                 mic.stop(); mic.close(); mic=None; audio.put(None)
                 icon.icon=wait; icon.title='Fn² · Завершаю распознавание'
             elif action=='toggle' and not busy:
+                if not updates.enter(): continue
                 origin=target(); audio=queue.Queue(); lost=threading.Event()
                 def capture(data,frames,timing,status):
                     if status: lost.set()
@@ -122,22 +139,23 @@ def run():
                     mic.start()
                 except Exception:
                     if mic: mic.close()
-                    mic=None; icon.notify('Проверьте микрофон и разрешение на запись в Windows.'); continue
+                    mic=None; updates.leave(); icon.notify('Проверьте микрофон и разрешение на запись в Windows.'); continue
                 started=time.monotonic(); busy=True; icon.icon=red; icon.title='Fn² · Запись · '+shortcut.name+' для остановки'
                 threading.Thread(target=decode,args=(engine,gate,audio,events),daemon=True).start()
             elif action in ('error','final'):
                 if mic: mic.close(); mic=None
                 icon.icon=idle; icon.title='Fn² · '+shortcut.name; busy=False
                 if action=='error' or not value:
-                    icon.notify(value or 'Речь не распознана'); continue
+                    updates.leave(); icon.notify(value or 'Речь не распознана'); continue
                 last=''.join(' ' if unicodedata.category(x)=='Cc' else x for x in value).strip()
                 deadline=time.monotonic()+0.45
                 while time.monotonic()<deadline and any(user.GetAsyncKeyState(k)<0 for k in (16,17,18,shortcut.key[0])): time.sleep(.01)
                 if lost.is_set() or time.monotonic()-started>=180 or not insert(last,origin):
                     icon.notify('Проверьте текст. Копия доступна в меню Fn².')
+                updates.leave()
     finally:
         if mic: mic.close()
-        shortcut.release(); icon.stop()
+        shortcut.release(); icon.stop(); updates.close()
 
 if __name__=='__main__':
     try:

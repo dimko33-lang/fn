@@ -7,8 +7,15 @@
 <key>CFBundleName</key><string>Fn²</string>
 <key>CFBundleDisplayName</key><string>Fn²</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>20</string>
-<key>CFBundleShortVersionString</key><string>3.2</string>
+<key>CFBundleVersion</key><string>21</string>
+<key>CFBundleShortVersionString</key><string>3.3</string>
+<key>SUFeedURL</key><string>https://raw.githubusercontent.com/dimko33-lang/fn/main/updates/macos.xml</string>
+<key>SUPublicEDKey</key><string>ogk9U+RPac/ktLWZqIt7G9rD7jxCAML+bLjKwTOo+PY=</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUScheduledCheckInterval</key><integer>86400</integer>
+<key>SUAllowsAutomaticUpdates</key><false/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SURequireSignedFeed</key><true/>
 <key>LSUIElement</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>Чтобы отличать открытые чаты Pi, FnVoice запрашивает у Терминала идентификатор активной вкладки (TTY).</string>
 <key>NSMicrophoneUsageDescription</key><string>Запись по Fn для локального распознавания речи GigaAM.</string>

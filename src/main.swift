@@ -119,6 +119,7 @@ struct FnGesture {
     private let otherVersions = ["local.nikita.fnvoice", "local.nikita.fnvoice2"]
     var originalRunning: Bool { otherVersions.contains { !NSRunningApplication.runningApplications(withBundleIdentifier:$0).isEmpty } }
     var busy = false
+    private let updates = Updates()
     var gesture = FnGesture()
     private let shortcut = Shortcut()
     @objc func selectShortcut() {
@@ -183,6 +184,8 @@ struct FnGesture {
         option.target = self; option.state = hudEnabled ? .on : .off
         menu.addItem(withTitle:"Назначить клавишу…",action:#selector(selectShortcut),keyEquivalent:"").target = self
         menu.addItem(.separator())
+        updates.attach(to:menu)
+        menu.addItem(.separator())
         retry.isHidden = true; retry.target = self; menu.addItem(retry)
         menu.addItem(withTitle:"Выйти",action:#selector(quit),keyEquivalent:"").target = self
         let copy = NSMenuItem(title:"Скопировать последнюю диктовку",action:#selector(copyLast),keyEquivalent:"")
@@ -192,6 +195,7 @@ struct FnGesture {
     }
     func applicationDidFinishLaunching(_ note:Notification) {
         setupMenu()
+        updates.start { [weak self] in self?.busy == true || self?.recorder != nil }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self,selector:#selector(otherExited(_:)),name:NSWorkspace.didTerminateApplicationNotification,object:nil)
         center.addObserver(self,selector:#selector(wake(_:)),name:NSWorkspace.didWakeNotification,object:nil)
@@ -267,6 +271,7 @@ struct FnGesture {
     }
     func key(_ pressed:Bool,time:UInt64) {
         if pressed && recorder == nil && originalRunning { show("Запущен старый FnVoice"); return }
+        if updates.installPending && recorder == nil { return }
         switch gesture.event(pressed:pressed,time:time,recording:recorder != nil,busy:busy) {
         case .start: toggle()
         case .finish: requestedEnter = autoEnter; stop(returnToOrigin:true)
@@ -421,7 +426,7 @@ if CommandLine.arguments.contains("--focus-test") {
         _ = NSApplication.shared
         let voice = Voice(); voice.setupMenu()
         let items = voice.icon.menu!.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Назначить клавишу…", "Выйти"])
+        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Выйти"])
         print("Menu:",items)
         Manuscript.check(); DictationPanel.check(voice)
     }

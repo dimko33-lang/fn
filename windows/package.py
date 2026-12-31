@@ -33,7 +33,16 @@ for line in Path('windows/wheels.sha256').read_text().splitlines():
 for line in Path('weights.sha256').read_text().splitlines():
     digest,name=line.split(); path=Path('vendor/weights')/name
     check(path,digest); (out/name).parent.mkdir(exist_ok=True); shutil.copyfile(path,out/name)
-for name in ['src/streaming.py','windows/app.py','windows/shortcut.py','windows/README.md']: shutil.copy(name,out)
+ws=Path('vendor/WinSparkle.zip')
+get(ws,'https://github.com/vslavik/winsparkle/releases/download/v0.9.4/WinSparkle-0.9.4.zip','6037df37fc263bd1650a1c4949681a9d40ffe991d01f35892a406cb5d103c976')
+with zipfile.ZipFile(ws) as z:
+    (out/'WinSparkle.dll').write_bytes(z.read('WinSparkle-0.9.4/x64/Release/WinSparkle.dll'))
+    for name in ('COPYING','COPYING.expat'):
+        (out/('WinSparkle-'+name)).write_bytes(z.read('WinSparkle-0.9.4/'+name))
+import runpy
+(out/'build.txt').write_text(str(runpy.run_path('windows/updates.py')['BUILD']),encoding='ascii')
+for name in ['src/streaming.py','windows/app.py','windows/shortcut.py','windows/updates.py','windows/README.md']: shutil.copy(name,out)
+subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-municode','-o',str(out/'replace.exe'),'windows/replace.c','-luser32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'shortcut.dll'),'windows/shortcut.c','-luser32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-Wl,--subsystem,windows','-o',str(out/'Fn.exe'),'windows/launcher.c','-luser32'],check=True)
 Path('dist').mkdir(exist_ok=True)
