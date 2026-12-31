@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 24)](https://github.com/dimko33-lang/fn/releases/download/v3.5.1-preview.24/fn-macos-universal.zip) · [Скачать для Windows (Alpha 5)](https://github.com/dimko33-lang/fn/releases/download/v3.5.0-preview.23/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.2.1-alpha.4/fn-android-arm64.apk)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 25)](https://github.com/dimko33-lang/fn/releases/download/v3.5.2-preview.25/fn-macos-universal.zip) · [Скачать для Windows (Alpha 5)](https://github.com/dimko33-lang/fn/releases/download/v3.5.0-preview.23/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.2.1-alpha.4/fn-android-arm64.apk)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -42,7 +42,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
-| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.5.1 Preview 24](https://github.com/dimko33-lang/fn/releases/download/v3.5.1-preview.24/fn-macos-universal.zip) |
+| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.5.2 Preview 25](https://github.com/dimko33-lang/fn/releases/download/v3.5.2-preview.25/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.5 Alpha 5](https://github.com/dimko33-lang/fn/releases/download/v3.5.0-preview.23/fn-windows-x64.zip) |
 | Android 9+ · ARM64 | **Говорить → Стоп** | [Android · 0.2.1 Alpha](https://github.com/dimko33-lang/fn/releases/download/android-v0.2.1-alpha.4/fn-android-arm64.apk) |
 
@@ -82,11 +82,11 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Если другая программа диктовки тоже использует Fn, на время работы с Fn² закройте её. Удалять ничего не нужно.
 
-Сборка 24 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
+Сборка 25 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
 
-## Mac 3.5.1 · Terminal и Telegram
+## Mac 3.5.2 · Terminal и Telegram
 
-В режиме «Прямо в поле» в Apple Terminal и распознанном текстовом поле Telegram Fn² печатает совпадающие в последовательных результатах слова. Конец фразы появляется при остановке. Буфер обмена, Backspace и Enter не используются. Уже напечатанные слова не исправляются: если модель пересмотрит начало фразы, проверьте итог в меню «Скопировать последнюю диктовку». До остановки не меняйте поле и не набирайте вручную. В командной строке проверьте результат перед выполнением. Не используйте в интерактивных программах, где одна буква сама по себе выполняет действие.
+В режиме «Прямо в поле» в Apple Terminal и распознанном текстовом поле Telegram Fn² выводит слова, удерживая последнее до продолжения или остановки. Исправлен случай, когда пересмотр ранее напечатанного слова блокировал весь дальнейший ввод. Если число слов при пересмотре меняется, в черновике возможны пропуски или повторы. Конец фразы появляется при остановке. Буфер обмена, Backspace и Enter не используются. Уже напечатанные слова не исправляются: если модель пересмотрит начало фразы, проверьте итог в меню «Скопировать последнюю диктовку». До остановки не меняйте поле и не набирайте вручную. В командной строке проверьте результат перед выполнением. Не используйте в интерактивных программах, где одна буква сама по себе выполняет действие.
 
 ## Что нового в 3.5
 
