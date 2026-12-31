@@ -1,0 +1,248 @@
+import Cocoa
+import Carbon.HIToolbox
+
+// Verify the receiving control twice. Never press Return in an ordinary shell.
+@MainActor final class Delivery {
+    let pid: pid_t
+    private let app: AXUIElement
+    private let field: AXUIElement
+    private let window: AXUIElement
+    private let identifier: String
+    private let originalApp: NSRunningApplication
+    private let document: String?
+    private let originalTitle: String?
+    private let pi: Int?
+    private var before: String?
+    private var terminal: Bool { identifier == "com.apple.Terminal" }
+    private static func value(_ el:AXUIElement,_ key:String) -> CFTypeRef? {
+        var result:CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el,key as CFString,&result) == .success else { return nil }
+        return result
+    }
+    private static func element(_ el:AXUIElement,_ key:String) -> AXUIElement? {
+        guard let v=value(el,key),CFGetTypeID(v)==AXUIElementGetTypeID() else { return nil }
+        return (v as! AXUIElement)
+    }
+    init?() {
+        guard !IsSecureEventInputEnabled(),AXIsProcessTrusted(),let front=NSWorkspace.shared.frontmostApplication else { return nil }
+        pid=front.processIdentifier; identifier=front.bundleIdentifier ?? ""
+        app=AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app,0.3)
+        guard let f=Self.element(app,kAXFocusedUIElementAttribute),let w=Self.element(app,kAXFocusedWindowAttribute),
+              Self.value(f,kAXSubroleAttribute) as? String != "AXSecureTextField" else { return nil }
+        field=f; window=w; originalApp=front
+        document=Self.value(w,kAXDocumentAttribute) as? String
+        originalTitle=Self.value(w,kAXTitleAttribute) as? String
+        pi=identifier == "com.apple.Terminal" ? Self.foregroundPi(pid) : nil
+    }
+    private func validTarget() -> Bool {
+        guard !originalApp.isTerminated, !IsSecureEventInputEnabled(), AXIsProcessTrusted(),
+              Self.value(window,kAXRoleAttribute) as? String == kAXWindowRole,
+              Self.value(field,kAXRoleAttribute) != nil,
+              Self.value(field,kAXSubroleAttribute) as? String != "AXSecureTextField" else { return false }
+        if terminal { return true }
+        if let document { return Self.value(window,kAXDocumentAttribute) as? String == document }
+        return (Self.value(window,kAXTitleAttribute) as? String) == originalTitle
+    }
+    // Raise only the captured window. Never select a tab by its title, restore a
+    // different field in the same window, or send blindly after switching Spaces.
+    func returnToWindow() async -> Bool {
+        if matches() { return true }
+        guard validTarget(), Self.value(window,kAXMinimizedAttribute) as? Bool != true else { return false }
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+           let current = Self.element(app,kAXFocusedWindowAttribute), CFEqual(current,window) {
+            // Nonactivating panels release focus asynchronously in some apps.
+            // Only wait for the captured field; never force another control to focus.
+            for _ in 0..<6 {
+                do { try await Task.sleep(for:.milliseconds(40)) } catch { return false }
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                      let current = Self.element(app,kAXFocusedWindowAttribute), CFEqual(current,window) else { return false }
+                if matches() { return true }
+            }
+            return false
+        }
+        if let parent = Self.element(field,kAXWindowAttribute), !CFEqual(parent,window) { return false }
+        if let children = Self.value(window,kAXChildrenAttribute) as? [AXUIElement],
+           children.contains(where:{ Self.value($0,kAXRoleAttribute) as? String == kAXSheetRole }) { return false }
+        AXUIElementSetAttributeValue(window,kAXMainAttribute as CFString,kCFBooleanTrue)
+        AXUIElementPerformAction(window,kAXRaiseAction as CFString)
+        if !originalApp.isActive { _ = originalApp.activate(options:[]) }
+        for _ in 0..<12 {
+            do { try await Task.sleep(for:.milliseconds(75)) } catch { return false }
+            if matches() {
+                // Wait out window/Space animations; paste() verifies the field again.
+                do { try await Task.sleep(for:.milliseconds(130)) } catch { return false }
+                return matches()
+            }
+        }
+        return false
+    }
+    func matches() -> Bool {
+        guard validTarget(),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
+              let w=Self.element(app,kAXFocusedWindowAttribute),CFEqual(w,window),
+              let f=Self.element(app,kAXFocusedUIElementAttribute),CFEqual(f,field),
+              Self.value(f,kAXSubroleAttribute) as? String != "AXSecureTextField" else { return false }
+        // A plain terminal is a valid paste target. If Pi was captured, never
+        // fall through to a shell after Pi exits or the session changes.
+        if terminal, let pi { return pi == Self.foregroundPi(pid) }
+        return true
+    }
+    private var plainTerminal: Bool {
+        Self.pasteOnly(identifier,pi:pi)
+    }
+    private static func pasteOnly(_ id:String,pi:Int?) -> Bool {
+        if id == "com.apple.Terminal" { return pi == nil }
+        return id.lowercased().contains("iterm") || id.lowercased().contains("ghostty")
+    }
+    var allowsSubmit: Bool { !plainTerminal }
+    func pasteText(_ text:String) -> String {
+        plainTerminal ? Self.singleLine(text) : text
+    }
+    private static func singleLine(_ text:String) -> String {
+        // A newline or control key can execute a command even without Return.
+        text.components(separatedBy:CharacterSet.controlCharacters.union(.newlines)).joined(separator:" ")
+    }
+    private static func foregroundPi(_ pid:pid_t) -> Int? {
+        // Prefer the single-session path; otherwise identify the focused tab by its TTY.
+        let p=Process(), pipe=Pipe(); p.executableURL=URL(fileURLWithPath:"/bin/ps")
+        p.arguments=["-A","-o","pid=,ppid=,pgid=,tpgid=,tty=,comm="]; p.standardOutput=pipe; p.standardError=FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let bytes=pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        guard p.terminationStatus==0 else { return nil }
+        let listing = String(decoding:bytes,as:UTF8.self)
+        if let one = parsePi(listing,parent:Int(pid)) { return one }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              let script = NSAppleScript(source:"tell application id \"com.apple.Terminal\" to get tty of selected tab of front window"),
+              let device = script.executeAndReturnError(nil).stringValue, device.hasPrefix("/dev/tty"),
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return nil }
+        return parsePi(listing,parent:Int(pid),selected:String(device.dropFirst(5)))
+    }
+    private static let launcher = "/bin/zsh -f /Applications/Белочка.app/Contents/Resources/Pi.command"
+    private nonisolated static func launcherCommand(_ pid:Int) -> String? {
+        let p=Process(), pipe=Pipe()
+        p.executableURL=URL(fileURLWithPath:"/bin/ps")
+        p.arguments=["-ww","-p",String(pid),"-o","args="]
+        p.standardOutput=pipe; p.standardError=FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let bytes=pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        guard p.terminationStatus==0 else { return nil }
+        return String(decoding:bytes,as:UTF8.self).trimmingCharacters(in:.newlines)
+    }
+    static func parsePi(_ output:String,parent:Int,selected:String? = nil,command:(Int)->String? = launcherCommand) -> Int? {
+        let rows=output.split(separator:"\n").map { $0.split(maxSplits:5,whereSeparator:{$0.isWhitespace}) }.filter{$0.count==6 && $0[4] != "??"}
+        let sessions=Set(rows.filter{Int($0[1])==parent}.map{$0[4]})
+        let tty: Substring
+        if let selected {
+            guard sessions.contains(selected[...]) else { return nil }
+            tty = selected[...]
+        } else {
+            guard sessions.count==1,let only=sessions.first else { return nil }
+            tty = only
+        }
+        let front=rows.filter{$0[4]==tty && $0[2]==$0[3] && $0[0]==$0[2]}
+        guard front.count==1,let row=front.first else { return nil }
+        let name=row[5].trimmingCharacters(in:.whitespacesAndNewlines)
+        if name=="pi" || name.hasSuffix("/pi") { return Int(row[0]) }
+        // Белочка waits for Pi in the same foreground group. Pin the child, not the launcher.
+        guard name=="/bin/zsh", let leader=Int(row[0]) else { return nil }
+        let children=rows.filter { $0[4]==tty && $0[1]==row[0] && $0[2]==row[0] && $0[3]==row[0] }
+        guard children.count==1, let child=children.first,
+              child[5].trimmingCharacters(in:.whitespacesAndNewlines)=="pi",
+              command(leader)==launcher else { return nil }
+        return Int(child[0])
+    }
+    private func content() -> String? {
+        if terminal,let n=Self.value(field,kAXNumberOfCharactersAttribute) as? Int {
+            var range=CFRange(location:max(0,n-8192),length:min(n,8192)); var v:CFTypeRef?
+            if let r=AXValueCreate(.cfRange,&range),AXUIElementCopyParameterizedAttributeValue(field,kAXStringForRangeParameterizedAttribute as CFString,r,&v) == .success,let text=v as? String { return text }
+        }
+        return Self.value(field,kAXValueAttribute) as? String
+    }
+    func prepare() {
+        let role=Self.value(field,kAXRoleAttribute) as? String ?? ""
+        guard allowsSubmit,["AXTextArea","AXTextField","AXComboBox"].contains(role) else { return }
+        before=content()
+    }
+    static func confirmed(_ text:String, old:String, new:String, terminal:Bool) -> Bool {
+        guard !text.isEmpty,old != new else { return false }
+        if terminal {
+            // Pi collapses large pastes. Its editor counts UTF-16 code units, not Swift Characters.
+            let length = text.utf16.count
+            let lines = text.utf8.reduce(1) { $1 == 10 ? $0 + 1 : $0 }
+            if length > 1000 || lines > 10 {
+                // A line count alone cannot confirm the exact length of a multiline paste.
+                guard lines <= 10, !text.contains("\t"), !text.contains("\r") else { return false }
+                let pattern = "\\[paste #[1-9][0-9]* \(length) chars\\]"
+                guard let regex = try? NSRegularExpression(pattern:pattern) else { return false }
+                func markers(_ value:String) -> [String] {
+                    let str = value as NSString
+                    return regex.matches(in:value,range:NSRange(location:0,length:str.length)).map { str.substring(with:$0.range) }
+                }
+                var added = markers(new)
+                for marker in markers(old) {
+                    if let pos = added.firstIndex(of:marker) { added.remove(at:pos) }
+                }
+                return added.count == 1
+            }
+            let clean:(String)->String = { $0.filter { !$0.isWhitespace && !"│┃▏▕".contains($0) } }
+            let tail=String(clean(text).suffix(96))
+            guard !tail.isEmpty else { return false }
+            return clean(new).components(separatedBy:tail).count > clean(old).components(separatedBy:tail).count
+        }
+        guard new.utf16.count == old.utf16.count + text.utf16.count else { return false }
+        return new.components(separatedBy:text).count > old.components(separatedBy:text).count
+    }
+    var canObservePaste: Bool { before != nil }
+    var waitingForPaste: Bool {
+        guard let prior=before, matches() else { return false }
+        return content() == prior
+    }
+    var keepClipboard: Bool { !terminal && waitingForPaste }
+    private(set) var skipReason = "вставка не подтверждена"
+    func submit(_ text:String) -> Bool {
+        guard allowsSubmit,let prior=before else { skipReason="поле не удалось прочитать"; return false }
+        guard matches() else { skipReason="сменилось поле или сеанс"; return false }
+        guard let now=content(),Self.confirmed(text,old:prior,new:now,terminal:terminal) else { return false }
+        guard CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift,.maskCommand,.maskAlternate,.maskControl]).isEmpty else { skipReason="зажата клавиша-модификатор"; return false }
+        guard let a=CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_Return),keyDown:true),
+              let b=CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_Return),keyDown:false),matches() else { skipReason="не удалось отправить Enter в исходное поле"; return false }
+        for event in [a,b] { event.flags=[]; event.postToPid(pid) }
+        return true
+    }
+    static func check() {
+        precondition(singleLine("Привет\nмир\r\t!")=="Привет мир  !")
+        precondition(singleLine("текст 🐿️")=="текст 🐿️")
+        precondition(pasteOnly("com.apple.Terminal",pi:nil))
+        precondition(!pasteOnly("com.apple.Terminal",pi:21))
+        precondition(!pasteOnly("com.apple.TextEdit",pi:nil))
+        let fixture="10 1 10 20 ttys001 login\n20 10 20 20 ttys001 pi"
+        precondition(parsePi(fixture,parent:1)==20)
+        precondition(parsePi(fixture.replacingOccurrences(of:" pi",with:"  pi"),parent:1)==20)
+        precondition(parsePi(fixture.replacingOccurrences(of:"pi",with:"zsh"),parent:1)==nil)
+        precondition(parsePi(fixture+"\n30 1 30 30 ttys002 login",parent:1)==nil)
+        let shell=fixture.replacingOccurrences(of:" pi",with:" /bin/zsh")
+        let wrapped=shell+"\n21 20 20 20 ttys001 pi"
+        let known:(Int)->String? = { $0==20 ? launcher : nil }
+        precondition(parsePi(wrapped,parent:1,command:known)==21)
+        precondition(parsePi(wrapped,parent:1,command:{ _ in "/bin/zsh" })==nil)
+        precondition(parsePi(shell,parent:1,command:known)==nil)
+        precondition(parsePi(wrapped+"\n22 20 20 20 ttys001 cat",parent:1,command:known)==nil)
+        precondition(parsePi(shell+"\n21 20 21 20 ttys001 pi",parent:1,command:known)==nil)
+        let tabs=fixture+"\n30 1 30 40 ttys002 login\n40 30 40 40 ttys002  pi"
+        precondition(parsePi(tabs,parent:1,selected:"ttys001")==20)
+        precondition(parsePi(tabs,parent:1,selected:"ttys002")==40)
+        precondition(parsePi(tabs,parent:1,selected:"ttys003")==nil)
+        precondition(parsePi(tabs.replacingOccurrences(of:"  pi",with:"  zsh"),parent:1,selected:"ttys002")==nil)
+        precondition(confirmed("Проба записи.",old:"",new:"Проба\n записи.",terminal:true))
+        precondition(!confirmed("Проба",old:"Проба",new:"Проба\n",terminal:true))
+        let long = String(repeating:"я",count:1000)+"💡"
+        let marker = "[paste #12 1002 chars]"
+        precondition(confirmed(long,old:"",new:marker,terminal:true))
+        precondition(!confirmed(long,old:"",new:"[paste #12 1001 chars]",terminal:true))
+        precondition(!confirmed(long,old:marker,new:marker+" changed",terminal:true))
+        precondition(!confirmed(long,old:"",new:marker,terminal:false))
+        precondition(!confirmed(long,old:"",new:marker+marker,terminal:true))
+        precondition(confirmed("Привет",old:"",new:"Привет",terminal:false))
+        precondition(!confirmed("Привет",old:"",new:"Другое",terminal:false))
+        print("PASS: paste and foreground guards")
+    }
+}

@@ -1,0 +1,11 @@
+/build/
+/dist/
+/vendor/
+.DS_Store
+__pycache__/
+*.pyc
+*.wav
+*.aiff
+*.p12
+*.key
+*.pem
