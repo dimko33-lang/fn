@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 24)](https://github.com/dimko33-lang/fn/releases/download/v3.5.1-preview.24/fn-macos-universal.zip) · [Скачать для Windows (Alpha 5)](https://github.com/dimko33-lang/fn/releases/download/v3.5.0-preview.23/fn-windows-x64.zip)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 24)](https://github.com/dimko33-lang/fn/releases/download/v3.5.1-preview.24/fn-macos-universal.zip) · [Скачать для Windows (Alpha 5)](https://github.com/dimko33-lang/fn/releases/download/v3.5.0-preview.23/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.2.1-alpha.4/fn-android-arm64.apk)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -13,12 +13,15 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Твой живой гримуар готов.
 
+По преданию, Демосфен тренировался говорить с камешками во рту, перекрикивая прибой. Мы оставили ему камешки. Попробуй с первого раза продиктовать «файнтюнинг кожаного». )))
+
 - ⚡ Потоковое распознавание речи.
 - ✍️ Редактирование на лету.
 - 🛡 Полностью локальная обработка.
-- 🆓 Без интернета, регистрации и подписки.
+- 🆓 Для диктовки не нужны интернет, регистрация и подписка.
 - 🍎 macOS — Intel и Apple Silicon.
 - 🪟 Windows x64 — альфа. Подарок от Никиты 🎁
+- 📱 Android 9+ · ARM64 — альфа. Русско-английская клавиатура с локальной диктовкой TinyASR.
 
 > Ты не записываешь свои мысли. Ты наблюдаешь, как они рождаются.
 
@@ -41,6 +44,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 |---|---|---|
 | macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.5.1 Preview 24](https://github.com/dimko33-lang/fn/releases/download/v3.5.1-preview.24/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.5 Alpha 5](https://github.com/dimko33-lang/fn/releases/download/v3.5.0-preview.23/fn-windows-x64.zip) |
+| Android 9+ · ARM64 | **Говорить → Стоп** | [Android · 0.2.1 Alpha](https://github.com/dimko33-lang/fn/releases/download/android-v0.2.1-alpha.4/fn-android-arm64.apk) |
 
 ## Обновления
 
