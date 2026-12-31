@@ -117,6 +117,14 @@ import Carbon.HIToolbox
         guard matches(), let s=Self.value(field,kAXValueAttribute) as? NSString, s.length<=65535 else {return nil}
         return s
     }
+    // A Telegram selection is a one-shot replacement target. Terminal
+    // selections are for copying; never type over them. Store offsets only.
+    private var replacement:CFRange?
+    private static func canType(_ current:CFRange?, replacing initial:CFRange?) -> Bool {
+        guard let current, current.length>=0 else {return false}
+        guard let initial else {return current.length==0}
+        return initial.location>=0 && initial.length>0 && current.location==initial.location && current.length==initial.length
+    }
     private var stream:WordStream?
     var needsReview:Bool {stream?.revised == true}
     private var activity:[UInt32]=[]
@@ -126,7 +134,9 @@ import Carbon.HIToolbox
     func beginDirect() -> Bool {
         if terminal || identifier=="com.tdesktop.Telegram" || identifier=="ru.keepcoder.Telegram" {
             guard matches(),let role=Self.value(field,kAXRoleAttribute) as? String,
-                  [kAXTextAreaRole,kAXTextFieldRole].contains(role),selection()?.length==0 else {return false}
+                  [kAXTextAreaRole,kAXTextFieldRole].contains(role),let range=selection() else {return false}
+            replacement = !terminal && range.length>0 ? range : nil
+            guard Self.canType(range,replacing:replacement) else {return false}
             activity=Self.inputCounts();stream=WordStream();return true
         }
         guard !plainTerminal, let role=Self.value(field,kAXRoleAttribute) as? String,
@@ -142,8 +152,11 @@ import Carbon.HIToolbox
         if stream != nil {
             guard let addition=stream?.next(Self.singleLine(text),final:final) else {return false}
             if addition.isEmpty {return true}
-            guard matches(),selection()?.length==0,activity==Self.inputCounts(),
+            guard matches(),Self.canType(selection(),replacing:replacement),activity==Self.inputCounts(),
                   CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift,.maskCommand,.maskAlternate,.maskControl]).isEmpty else {return false}
+            // The first normal keystroke replaces the selection in Telegram.
+            // No Delete key and no change on silence or an empty hypothesis.
+            replacement=nil
             for scalar in addition.unicodeScalars {
                 guard activity==Self.inputCounts(),!IsSecureEventInputEnabled(),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
                       let down=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true),let up=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:false) else {return false}
@@ -288,6 +301,13 @@ import Carbon.HIToolbox
         return true
     }
     static func check() {
+        let selected=CFRange(location:7,length:12),caret=CFRange(location:7,length:0)
+        precondition(canType(selected,replacing:selected))
+        precondition(!canType(caret,replacing:selected))
+        precondition(!canType(CFRange(location:8,length:12),replacing:selected))
+        precondition(!canType(CFRange(location:7,length:13),replacing:selected))
+        precondition(!canType(selected,replacing:nil) && canType(caret,replacing:nil))
+        precondition(!canType(nil,replacing:selected))
         var words=WordStream()
         precondition(words.next("Добрый",final:false)=="")
         precondition(words.next("Добрый ден",final:false)=="Добрый")
