@@ -62,17 +62,22 @@ def decode(engine, gate, audio, results):
         results.put(('error','Не удалось распознать речь. Запустите диктовку ещё раз.'))
 
 def run():
+    from shortcut import Shortcut,valid,RIGHT,CAPS
+    kernel=c.WinDLL('kernel32',use_last_error=True)
+    kernel.CreateMutexW.restype=w.HANDLE
+    mutex=kernel.CreateMutexW(None,False,'Local\\FnSquared.Dictation')
+    if not mutex or c.get_last_error()==183: raise RuntimeError('Fn² уже запущена. Проверьте область уведомлений.')
     engine,gate = Engine(),SpeechGate()
     if '--smoke' in sys.argv:
         assert c.sizeof(Key)==40 and c.sizeof(Focus)==72
+        assert valid(RIGHT,0) and valid(CAPS,0) and valid(119,0) and valid(32,3) and not valid(65,0)
         audio, results = queue.Queue(), queue.Queue()
         for _ in range(10): audio.put(bytes(3200))
         audio.put(None); decode(engine,gate,audio,results)
         assert results.get_nowait()==('final','')
         engine.reset(); engine.feed(bytes(32000)); engine.feed(bytes(10240),True)
         picture('#242639'); print('PASS: Windows runtime, VAD, ONNX and UI resources'); return
-    if not user.RegisterHotKey(None,1,0x4003,0x20):
-        raise RuntimeError('Ctrl+Alt+Space уже занято. Проверьте, не запущена ли Fn².')
+    shortcut=Shortcut()
     events = queue.Queue(); last=''; mic=None; busy=False; origin=None
     def enqueue(action):
         def handler(icon,item): events.put((action,None))
@@ -84,7 +89,8 @@ def run():
         try: root.clipboard_clear(); root.clipboard_append(last); root.update()
         finally: root.destroy()
     idle,red,wait = [picture(col) for col in ('#3730a3','#dc2626','#b45309')]
-    icon = pystray.Icon('FnSquared',idle,'Fn² · Ctrl+Alt+Space',pystray.Menu(
+    icon = pystray.Icon('FnSquared',idle,'Fn² · '+shortcut.name,pystray.Menu(
+        pystray.MenuItem('Назначить клавишу…',enqueue('choose')),
         pystray.MenuItem('Скопировать последнюю диктовку',enqueue('copy')),
         pystray.MenuItem('Выйти',enqueue('exit'))))
     threading.Thread(target=icon.run,daemon=True).start()
@@ -96,6 +102,9 @@ def run():
             try: action,value=events.get(timeout=0.025)
             except queue.Empty: continue
             if action=='exit': break
+            if action=='choose':
+                if busy: icon.notify('Сначала завершите диктовку.'); continue
+                shortcut.choose(); icon.title='Fn² · '+shortcut.name; continue
             if action=='copy':
                 try: copy()
                 except Exception: icon.notify('Буфер обмена недоступен')
@@ -114,21 +123,21 @@ def run():
                 except Exception:
                     if mic: mic.close()
                     mic=None; icon.notify('Проверьте микрофон и разрешение на запись в Windows.'); continue
-                started=time.monotonic(); busy=True; icon.icon=red; icon.title='Fn² · Запись · Ctrl+Alt+Space для остановки'
+                started=time.monotonic(); busy=True; icon.icon=red; icon.title='Fn² · Запись · '+shortcut.name+' для остановки'
                 threading.Thread(target=decode,args=(engine,gate,audio,events),daemon=True).start()
             elif action in ('error','final'):
                 if mic: mic.close(); mic=None
-                icon.icon=idle; icon.title='Fn² · Ctrl+Alt+Space'; busy=False
+                icon.icon=idle; icon.title='Fn² · '+shortcut.name; busy=False
                 if action=='error' or not value:
                     icon.notify(value or 'Речь не распознана'); continue
                 last=''.join(' ' if unicodedata.category(x)=='Cc' else x for x in value).strip()
                 deadline=time.monotonic()+0.45
-                while time.monotonic()<deadline and any(user.GetAsyncKeyState(k)<0 for k in (17,18,32)): time.sleep(.01)
+                while time.monotonic()<deadline and any(user.GetAsyncKeyState(k)<0 for k in (16,17,18,shortcut.key[0])): time.sleep(.01)
                 if lost.is_set() or time.monotonic()-started>=180 or not insert(last,origin):
                     icon.notify('Проверьте текст. Копия доступна в меню Fn².')
     finally:
         if mic: mic.close()
-        user.UnregisterHotKey(None,1); icon.stop()
+        shortcut.release(); icon.stop()
 
 if __name__=='__main__':
     try:

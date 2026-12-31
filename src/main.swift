@@ -120,6 +120,12 @@ struct FnGesture {
     var originalRunning: Bool { otherVersions.contains { !NSRunningApplication.runningApplications(withBundleIdentifier:$0).isEmpty } }
     var busy = false
     var gesture = FnGesture()
+    private let shortcut = Shortcut()
+    @objc func selectShortcut() {
+        guard !busy && recorder == nil else { NSSound.beep(); return }
+        shortcut.choose(); gesture = FnGesture()
+        if tap != nil { show("Клавиша диктовки: " + shortcut.current.name) }
+    }
     private var destination: Delivery?
     private var requestedEnter = false
     private var permissionWatch: Timer?
@@ -175,6 +181,7 @@ struct FnGesture {
         send.target = self; send.state = autoEnter ? .on : .off
         let option = menu.addItem(withTitle:"Плашка внизу экрана",action:#selector(toggleHUD(_:)),keyEquivalent:"")
         option.target = self; option.state = hudEnabled ? .on : .off
+        menu.addItem(withTitle:"Назначить клавишу…",action:#selector(selectShortcut),keyEquivalent:"").target = self
         menu.addItem(.separator())
         retry.isHidden = true; retry.target = self; menu.addItem(retry)
         menu.addItem(withTitle:"Выйти",action:#selector(quit),keyEquivalent:"").target = self
@@ -193,6 +200,7 @@ struct FnGesture {
         }
         enable()
     }
+    private var shortcutStarted = false
     @objc func otherExited(_ note:Notification) {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
               (otherVersions + ["com.pais.handy"]).contains(app.bundleIdentifier ?? "") else { return }
@@ -231,10 +239,13 @@ struct FnGesture {
                         if let port = app.tap { CGEvent.tapEnable(tap:port,enable:true) }
                         app.gesture = FnGesture()
                     }
-                } else if type == .flagsChanged && event.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_Function) {
-                    let pressed = event.flags.contains(.maskSecondaryFn)
-                    let time = event.timestamp
-                    DispatchQueue.main.async { app.key(pressed,time:time) }
+                } else if type == .flagsChanged {
+                    let code=Int(event.getIntegerValueField(.keyboardEventKeycode))
+                    if code==kVK_Function || code==kVK_CapsLock {
+                        let pressed = event.flags.contains(.maskSecondaryFn)
+                        let time = event.timestamp
+                        DispatchQueue.main.async { app.shortcut.flags(code,pressed,time) }
+                    }
                 }
                 return Unmanaged.passUnretained(event)
             }
@@ -247,7 +258,12 @@ struct FnGesture {
         }
         if let port = tap { CGEvent.tapEnable(tap:port,enable:true) }
         gesture = FnGesture(); permissionWatch?.invalidate()
-        show("Удерживайте Fn или нажмите дважды: до и после записи")
+        if !shortcutStarted {
+            shortcutStarted=true
+            let ok=shortcut.start { [weak self] down,time in self?.key(down,time:time) }
+            if !ok { show("Сохранённая клавиша недоступна · используйте Fn"); return }
+        }
+        show("Клавиша диктовки: " + shortcut.current.name)
     }
     func key(_ pressed:Bool,time:UInt64) {
         if pressed && recorder == nil && originalRunning { show("Запущен старый FnVoice"); return }
@@ -372,7 +388,7 @@ struct FnGesture {
             self.lease = nil; self.busy = false; self.destination = nil; self.partial = ""
             let reason: String
             if !self.autoEnter { reason = "автоотправка выключена" }
-            else if !self.requestedEnter { reason = "запись завершена не через Fn" }
+            else if !self.requestedEnter { reason = "запись завершена не горячей клавишей" }
             else if !recipient.allowsSubmit { reason = "терминал без подтверждённого Pi" }
             else if !unchanged { reason = "изменился буфер обмена" }
             else { reason = recipient.skipReason }
@@ -393,19 +409,19 @@ struct FnGesture {
         guard !busy else { show("Дождитесь распознавания", "Fn …"); return }
         NSApp.terminate(nil)
     }
-    func applicationWillTerminate(_ note:Notification) { NSWorkspace.shared.notificationCenter.removeObserver(self); lease?.restore(); recorder?.stop() }
+    func applicationWillTerminate(_ note:Notification) { shortcut.stop(); NSWorkspace.shared.notificationCenter.removeObserver(self); lease?.restore(); recorder?.stop() }
 }
 signal(SIGPIPE,SIG_IGN)
 if CommandLine.arguments.contains("--focus-test") {
     MainActor.assumeIsolated { _ = NSApplication.shared; DictationPanel.checkFocus(Voice()) }
 } else if CommandLine.arguments.contains("--delivery-test") {
-    MainActor.assumeIsolated { FnGesture.check(); Delivery.check() }
+    MainActor.assumeIsolated { FnGesture.check(); DictationKey.check(); Delivery.check() }
 } else if CommandLine.arguments.contains("--panel-test") {
     MainActor.assumeIsolated {
         _ = NSApplication.shared
         let voice = Voice(); voice.setupMenu()
         let items = voice.icon.menu!.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Выйти"])
+        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Назначить клавишу…", "Выйти"])
         print("Menu:",items)
         Manuscript.check(); DictationPanel.check(voice)
     }

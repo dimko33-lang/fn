@@ -33,7 +33,8 @@ for line in Path('windows/wheels.sha256').read_text().splitlines():
 for line in Path('weights.sha256').read_text().splitlines():
     digest,name=line.split(); path=Path('vendor/weights')/name
     check(path,digest); (out/name).parent.mkdir(exist_ok=True); shutil.copyfile(path,out/name)
-for name in ['src/streaming.py','windows/app.py','windows/README.md']: shutil.copy(name,out)
+for name in ['src/streaming.py','windows/app.py','windows/shortcut.py','windows/README.md']: shutil.copy(name,out)
+subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'shortcut.dll'),'windows/shortcut.c','-luser32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-Wl,--subsystem,windows','-o',str(out/'Fn.exe'),'windows/launcher.c','-luser32'],check=True)
 Path('dist').mkdir(exist_ok=True)
 with zipfile.ZipFile('dist/fn-windows-x64.zip','w',zipfile.ZIP_DEFLATED,strict_timestamps=False) as z:
