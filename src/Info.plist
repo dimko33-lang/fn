@@ -7,8 +7,9 @@
 <key>CFBundleName</key><string>Fn²</string>
 <key>CFBundleDisplayName</key><string>Fn²</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>21</string>
-<key>CFBundleShortVersionString</key><string>3.3</string>
+<key>CFBundleVersion</key><string>22</string>
+<key>CFBundleShortVersionString</key><string>3.4</string>
+<key>SURequireFeedBundleIdentifier</key><true/>
 <key>SUFeedURL</key><string>https://raw.githubusercontent.com/dimko33-lang/fn/main/updates/macos.xml</string>
 <key>SUPublicEDKey</key><string>ogk9U+RPac/ktLWZqIt7G9rD7jxCAML+bLjKwTOo+PY=</string>
 <key>SUEnableAutomaticChecks</key><true/>

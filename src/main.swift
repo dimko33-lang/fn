@@ -120,6 +120,24 @@ struct FnGesture {
     var originalRunning: Bool { otherVersions.contains { !NSRunningApplication.runningApplications(withBundleIdentifier:$0).isEmpty } }
     var busy = false
     private let updates = Updates()
+    private var modelItems=[NSMenuItem]()
+    @objc func selectModel(_ item:NSMenuItem) {
+        guard !busy && recorder == nil else { NSSound.beep();return }
+        guard item.state != .on else {return}
+        let tiny=item.tag==1
+        busy=true;show("Загрузка модели…", "Fn² …")
+        speech.select(tiny:tiny) { [weak self] ok in
+            DispatchQueue.main.async {
+                guard let self else {return}
+                self.busy=false
+                if ok {
+                    UserDefaults.standard.set(tiny,forKey:"useTiny")
+                    for entry in self.modelItems {entry.state = entry.tag==item.tag ? .on : .off}
+                }
+                self.show(ok ? "Модель: " + item.title : "Ошибка загрузки. Оставлена прежняя модель.")
+            }
+        }
+    }
     var gesture = FnGesture()
     private let shortcut = Shortcut()
     @objc func selectShortcut() {
@@ -182,6 +200,14 @@ struct FnGesture {
         send.target = self; send.state = autoEnter ? .on : .off
         let option = menu.addItem(withTitle:"Плашка внизу экрана",action:#selector(toggleHUD(_:)),keyEquivalent:"")
         option.target = self; option.state = hudEnabled ? .on : .off
+        let models=NSMenu()
+        for (index,title) in ["GigaAM v4", "TinyASR · Telegram"].enumerated() {
+            let item=models.addItem(withTitle:title,action:#selector(selectModel(_:)),keyEquivalent:"")
+            item.tag=index;item.target=self
+            item.state = (index==1)==UserDefaults.standard.bool(forKey:"useTiny") ? .on : .off
+            modelItems.append(item)
+        }
+        menu.addItem(withTitle:"Модель",action:nil,keyEquivalent:"").submenu=models
         menu.addItem(withTitle:"Назначить клавишу…",action:#selector(selectShortcut),keyEquivalent:"").target = self
         menu.addItem(.separator())
         updates.attach(to:menu)
@@ -200,7 +226,7 @@ struct FnGesture {
         center.addObserver(self,selector:#selector(otherExited(_:)),name:NSWorkspace.didTerminateApplicationNotification,object:nil)
         center.addObserver(self,selector:#selector(wake(_:)),name:NSWorkspace.didWakeNotification,object:nil)
         speech.preload { [weak self] loaded in
-            if !loaded { DispatchQueue.main.async { self?.show("Не удалось загрузить GigaAM", "Fn² !") } }
+            if !loaded { DispatchQueue.main.async { self?.show("Не удалось загрузить модель", "Fn² !") } }
         }
         enable()
     }
@@ -426,11 +452,12 @@ if CommandLine.arguments.contains("--focus-test") {
         _ = NSApplication.shared
         let voice = Voice(); voice.setupMenu()
         let items = voice.icon.menu!.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Выйти"])
+        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Модель", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Выйти"])
         print("Menu:",items)
         Manuscript.check(); DictationPanel.check(voice)
     }
 } else if CommandLine.arguments.count == 3 && ["--test","--live-test","--native-test","--native-live-test"].contains(CommandLine.arguments[1]) {
+    UserDefaults.standard.setVolatileDomain(["useTiny":ProcessInfo.processInfo.environment["FN_TEST_MODEL"]=="tiny"],forName:UserDefaults.argumentDomain)
     let decoder = Speech(), flag = CommandLine.arguments[1]
     try replay(URL(fileURLWithPath:CommandLine.arguments[2]),live:flag.contains("live-test"),speech:decoder)
 } else {

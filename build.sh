@@ -17,7 +17,11 @@ mkdir -p "$app/Contents/Frameworks"
 tar -xf "$sparkle" -C "$app/Contents/Frameworks" Sparkle.framework
 codesign --verify --deep --strict "$app/Contents/Frameworks/Sparkle.framework"
 tar -xOf "$sparkle" LICENSE > "$r/Sparkle-LICENSE.txt"
-cp src/{FnVoice.icns,streaming.py} vendor/weights/silero.gguf "$r/"
+cp src/{FnVoice.icns,streaming.py,tiny_engine.py} vendor/weights/silero.gguf "$r/"
+mkdir "$r/tiny"
+cp vendor/tiny/{LICENSE,NOTICE.txt,en-ru-uk.tzf,tinypar.tpar,silero_vad.onnx,libtinyasr.dylib} "$r/tiny/"
+lipo "$r/tiny/libtinyasr.dylib" -verify_arch arm64 x86_64
+codesign -fs - "$r/tiny/libtinyasr.dylib"
 mkdir "$r/model"
 cp vendor/weights/model/{decoder.onnx,step.onnx,frontend.onnx,joint.onnx,pieces.txt} "$r/model/"
 for arch in arm64 x86_64; do
@@ -36,6 +40,8 @@ codesign --verify --strict "$app"
 "$exe" --panel-test
 "$exe" --delivery-test
 if [[ -n ${1:-} ]]; then
-  "$exe" --test "$1" | awk '/^partial / && NF>2 {p++} /^final / && NF>2 {n++} END {if(!p || n!=1) exit 1;print "PASS: streaming partials and final"}'
+  for model in giga tiny; do
+    FN_TEST_MODEL="$model" "$exe" --test "$1" | awk -v model="$model" '/^partial / && NF>2 {p++} /^final / && NF>2 {n++} END {if(!p || n!=1) exit 1;print "PASS:",model,p,"streaming partials and final"}'
+  done
 fi
 echo "$app"

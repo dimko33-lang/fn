@@ -110,26 +110,41 @@ class SpeechGate:
                     out.extend(self.preroll); self.preroll=b''
         return bytes(out)
 
+class Giga:
+    def __init__(self):
+        self.engine=Engine(); self.gate=SpeechGate()
+    def reset(self):
+        self.engine.reset(); self.gate.reset()
+    def feed(self,raw):
+        if not raw:
+            # Pad the last syllable when recording stops mid-block.
+            tail=self.gate.filter(b'',True)
+            return self.engine.feed(tail+bytes(10240),True) if self.gate.heard else ''
+        speech=self.gate.filter(raw)
+        return self.engine.feed(speech) if speech else None
+    def close(self): pass
+
+def recognizer(name):
+    if name=='giga': return Giga()
+    if name!='tiny': raise ValueError('Unknown engine')
+    if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
+    from tiny_engine import Tiny
+    return Tiny()
+
 def serve(engine):
-    gate=SpeechGate()
     source=sys.stdin.buffer; reply('ready')
     while True:
         h=source.read(4)
         if len(h)!=4: return
         size,=struct.unpack('<I',h)
-        if size==0xffffffff: engine.reset(); gate.reset(); reply('reset')
-        elif size==0:
-            # Let the transducer finish the last syllable when Fn is released mid-block.
-            tail=gate.filter(b'',True)
-            reply('final',engine.feed(tail+bytes(10240),True) if gate.heard else '')
-            engine.reset(); gate.reset()
+        if size==0xffffffff: engine.reset(); reply('reset')
+        elif size==0: reply('final',engine.feed(b''))
         else:
             if size>65536 or size%2: return
             raw=source.read(size)
             if len(raw)!=size: return
-            speech=gate.filter(raw)
-            update=engine.feed(speech) if speech else None
-            if update: reply('partial',update)
+            update=engine.feed(raw)
+            if update is not None: reply('partial',update)
             else: reply('ok')
 
 if __name__=='__main__':
@@ -146,4 +161,4 @@ if __name__=='__main__':
                     count+=1
             t=time.perf_counter(); value=engine.feed(b'',True)
             print('context',ms,'first',first,'updates',count,'total',time.perf_counter()-start,'flush',time.perf_counter()-t,'rss',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//2**20,value,flush=True)
-    else: serve(Engine())
+    else: serve(recognizer('tiny' if '--tiny' in sys.argv else 'giga'))

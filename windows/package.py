@@ -41,7 +41,11 @@ with zipfile.ZipFile(ws) as z:
         (out/('WinSparkle-'+name)).write_bytes(z.read('WinSparkle-0.9.4/'+name))
 import runpy
 (out/'build.txt').write_text(str(runpy.run_path('windows/updates.py')['BUILD']),encoding='ascii')
-for name in ['src/streaming.py','windows/app.py','windows/shortcut.py','windows/updates.py','windows/README.md']: shutil.copy(name,out)
+(out/'tiny').mkdir()
+for name in ('LICENSE','NOTICE.txt','tinyasr.dll','en-ru-uk.tzf','tinypar.tpar','silero_vad.onnx'):
+    shutil.copy(Path('vendor/tiny')/name,out/'tiny')
+for name in ['src/streaming.py','src/tiny_engine.py','windows/app.py','windows/live.py','windows/shortcut.py','windows/updates.py','windows/README.md']: shutil.copy(name,out)
+subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'live.dll'),'windows/live.c','-luser32','-lgdi32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-municode','-o',str(out/'replace.exe'),'windows/replace.c','-luser32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'shortcut.dll'),'windows/shortcut.c','-luser32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-Wl,--subsystem,windows','-o',str(out/'Fn.exe'),'windows/launcher.c','-luser32'],check=True)

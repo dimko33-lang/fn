@@ -1,0 +1,10 @@
+LIBRARY tinyasr
+EXPORTS
+ tinyasr_load_file
+ tinyasr_set_para_file
+ tinyasr_set_threads
+ tinyasr_free
+ tinyasr_session_new
+ tinyasr_session_push
+ tinyasr_session_finish
+ tinyasr_session_free

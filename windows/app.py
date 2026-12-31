@@ -49,15 +49,13 @@ def picture(color):
         draw.rounded_rectangle((x,32-h//2,x+5,32+h//2),radius=2,fill='white')
     return im
 
-def decode(engine, gate, audio, results):
+def decode(engine, audio, results):
     try:
-        engine.reset(); gate.reset()
-        for raw in iter(audio.get, None):
-            speech = gate.filter(raw)
-            if speech: engine.feed(speech)
-        tail = gate.filter(b'',True)
-        final = engine.feed(tail+bytes(10240),True) if gate.heard else ''
-        results.put(('final',final))
+        engine.reset()
+        for raw in iter(audio.get,None):
+            partial=engine.feed(raw)
+            if partial is not None: results.put(('partial',partial))
+        results.put(('final',engine.feed(b'')))
     except Exception:
         results.put(('error','Не удалось распознать речь. Запустите диктовку ещё раз.'))
 
@@ -67,15 +65,22 @@ def run():
     kernel.CreateMutexW.restype=w.HANDLE
     mutex=kernel.CreateMutexW(None,False,'Local\\FnSquared.Dictation')
     if not mutex or c.get_last_error()==183: raise RuntimeError('Fn² уже запущена. Проверьте область уведомлений.')
-    engine,gate = Engine(),SpeechGate()
+    from live import Live
+    live=Live(); review=False; intent=0
+    user.SetForegroundWindow.argtypes=[w.HWND]
+    pref=Path(os.environ['LOCALAPPDATA'])/'FnSquared'/'tiny'
+    model='tiny' if pref.exists() else 'giga'
+    labels={'giga':'GigaAM v4','tiny':'TinyASR · Telegram'}
+    engine=recognizer(model)
     if '--smoke' in sys.argv:
         assert c.sizeof(Key)==40 and c.sizeof(Focus)==72
         assert valid(RIGHT,0) and valid(CAPS,0) and valid(119,0) and valid(32,3) and not valid(65,0)
-        audio, results = queue.Queue(), queue.Queue()
-        for _ in range(10): audio.put(bytes(3200))
-        audio.put(None); decode(engine,gate,audio,results)
-        assert results.get_nowait()==('final','')
-        engine.reset(); engine.feed(bytes(32000)); engine.feed(bytes(10240),True)
+        for name in labels:
+            test=recognizer(name); audio,results=queue.Queue(),queue.Queue()
+            for _ in range(10): audio.put(bytes(3200))
+            audio.put(None); decode(test,audio,results); test.close()
+            assert results.get_nowait()==('final','')
+        assert live.start(None,'Тест'); live.render('Проверка окна'); live.poll(); live.hide()
         picture('#242639'); print('PASS: Windows runtime, VAD, ONNX and UI resources'); return
     shortcut=Shortcut()
     events = queue.Queue(); last=''; mic=None; busy=False; origin=None
@@ -92,6 +97,9 @@ def run():
     updates=Updates(events)
     idle,red,wait = [picture(col) for col in ('#3730a3','#dc2626','#b45309')]
     icon = pystray.Icon('FnSquared',idle,'Fn² · '+shortcut.name,pystray.Menu(
+        pystray.MenuItem('Модель',pystray.Menu(
+            pystray.MenuItem(labels['giga'],enqueue('giga'),radio=True,checked=lambda item:model=='giga'),
+            pystray.MenuItem(labels['tiny'],enqueue('tiny'),radio=True,checked=lambda item:model=='tiny'))),
         pystray.MenuItem('Назначить клавишу…',enqueue('choose')),
         pystray.MenuItem('Скопировать последнюю диктовку',enqueue('copy')),
         pystray.MenuItem('Проверить обновления…',enqueue('update')),
@@ -102,12 +110,30 @@ def run():
     try:
         while True:
             updates.tick()
+            button=live.poll()
+            if button:
+                intent=button
+                if mic: events.put(('stop',None))
+                elif review: events.put(('confirm',None))
             if user.PeekMessageW(c.byref(msg),None,0x312,0x312,1): events.put(('toggle',None))
             if mic and time.monotonic()-started>180: events.put(('stop',None))
             try: action,value=events.get(timeout=0.025)
             except queue.Empty: continue
             if action=='exit': break
             if updates.installing: continue
+            if action in labels:
+                if busy: icon.notify('Сначала завершите диктовку.'); continue
+                if action==model or not updates.enter(): continue
+                try:
+                    next_engine=recognizer(action)
+                    pref.parent.mkdir(parents=True,exist_ok=True)
+                    if action=='tiny': pref.touch()
+                    else: pref.unlink(missing_ok=True)
+                    engine.close();engine=next_engine;model=action;icon.update_menu()
+                    icon.notify('Выбрана модель: '+labels[model])
+                except Exception: icon.notify('Ошибка смены модели.')
+                finally: updates.leave()
+                continue
             if action=='update':
                 if busy: icon.notify('Сначала завершите диктовку.'); continue
                 updates.check(); continue
@@ -125,12 +151,17 @@ def run():
                 try: copy()
                 except Exception: icon.notify('Буфер обмена недоступен')
                 continue
+            if action=='partial':
+                if intent!=3: live.render(value)
+                continue
             if action in ('toggle','stop') and mic:
                 mic.stop(); mic.close(); mic=None; audio.put(None)
                 icon.icon=wait; icon.title='Fn² · Завершаю распознавание'
             elif action=='toggle' and not busy:
                 if not updates.enter(): continue
-                origin=target(); audio=queue.Queue(); lost=threading.Event()
+                origin=target(); audio=queue.Queue(); lost=threading.Event();intent=0
+                if not live.start(origin,labels[model]):
+                    updates.leave();icon.notify('Не удалось открыть окно диктовки.');continue
                 def capture(data,frames,timing,status):
                     if status: lost.set()
                     audio.put(bytes(data))
@@ -139,19 +170,32 @@ def run():
                     mic.start()
                 except Exception:
                     if mic: mic.close()
-                    mic=None; updates.leave(); icon.notify('Проверьте микрофон и разрешение на запись в Windows.'); continue
+                    mic=None; live.hide(); updates.leave(); icon.notify('Проверьте микрофон и разрешение на запись в Windows.'); continue
                 started=time.monotonic(); busy=True; icon.icon=red; icon.title='Fn² · Запись · '+shortcut.name+' для остановки'
-                threading.Thread(target=decode,args=(engine,gate,audio,events),daemon=True).start()
-            elif action in ('error','final'):
+                threading.Thread(target=decode,args=(engine,audio,events),daemon=True).start()
+            elif action in ('error','final') or (review and action in ('confirm','toggle')):
                 if mic: mic.close(); mic=None
-                icon.icon=idle; icon.title='Fn² · '+shortcut.name; busy=False
-                if action=='error' or not value:
-                    updates.leave(); icon.notify(value or 'Речь не распознана'); continue
-                last=''.join(' ' if unicodedata.category(x)=='Cc' else x for x in value).strip()
-                deadline=time.monotonic()+0.45
-                while time.monotonic()<deadline and any(user.GetAsyncKeyState(k)<0 for k in (16,17,18,shortcut.key[0])): time.sleep(.01)
-                if lost.is_set() or time.monotonic()-started>=180 or not insert(last,origin):
-                    icon.notify('Проверьте текст. Копия доступна в меню Fn².')
+                icon.icon=idle; icon.title='Fn² · '+shortcut.name
+                if action=='final' and intent!=3: live.render(value)
+                if not review and intent!=3 and (action=='error' or live.doc.review or lost.is_set() or time.monotonic()-started>=180):
+                    live.dll.live_show(None,'Проверьте текст · вставка только по кнопке')
+                    review=True;intent=0;continue
+                if review and action=='toggle': continue
+                review=busy=False
+                if intent==3 or not live.doc.text.strip():
+                    live.hide();updates.leave();continue
+                last=live.doc.text.strip()
+                if origin and user.GetForegroundWindow()==live.handle:
+                    user.SetForegroundWindow(origin[0])
+                live.hide()
+                if intent==2:
+                    try: copy()
+                    except Exception: icon.notify('Буфер обмена недоступен')
+                else:
+                    deadline=time.monotonic()+0.45
+                    while time.monotonic()<deadline and any(user.GetAsyncKeyState(k)<0 for k in (16,17,18,shortcut.key[0])): time.sleep(.01)
+                    safe=''.join(' ' if unicodedata.category(x)=='Cc' else x for x in last)
+                    if not insert(safe,origin): icon.notify('Текст доступен в меню Fn² → Скопировать последнюю диктовку.')
                 updates.leave()
     finally:
         if mic: mic.close()
@@ -161,7 +205,7 @@ if __name__=='__main__':
     try:
         import sounddevice as sd, pystray
         from PIL import Image,ImageDraw
-        from streaming import Engine,SpeechGate
+        from streaming import recognizer
         run()
     except Exception as exc:
         if '--smoke' in sys.argv: raise

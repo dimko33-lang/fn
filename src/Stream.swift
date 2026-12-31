@@ -3,6 +3,8 @@ import Foundation
 
 // All worker requests run on one serial queue, never on the audio thread.
 final class Worker {
+    let tiny:Bool
+    init(tiny:Bool) { self.tiny=tiny }
     private var process: Process?
     private var input: FileHandle?
     private var output: FileHandle?
@@ -27,10 +29,10 @@ final class Worker {
         p.environment = ["TRANSCRIBE_LIBRARY":runtime.appendingPathComponent("libtranscribe.dylib").path,
                          "PATH":"/usr/bin:/bin", "LANG":"en_US.UTF-8"]
         guard let script = Bundle.main.url(forResource:"streaming",withExtension:"py") else { throw Failure("Нет модуля диктовки") }
-        p.arguments = ["-IB",script.path]
+        p.arguments = ["-IB",script.path] + (tiny ? ["--tiny"] : [])
         p.standardInput = to; p.standardOutput = from; p.standardError = FileHandle.nullDevice
         try p.run(); process = p; input = to.fileHandleForWriting; output = from.fileHandleForReading
-        guard try reply()[0] == "ready" else { throw Failure("Ошибка загрузки GigaAM") }
+        guard try reply()[0] == "ready" else { throw Failure("Ошибка загрузки модели") }
     }
     private func read(_ count:Int) throws -> Data {
         guard let file = output else { throw Failure("Нет движка") }
@@ -61,7 +63,16 @@ final class Worker {
 
 final class Speech {
     let queue = DispatchQueue(label:"FnVoice2.decoder",qos:.userInitiated)
-    private let worker = Worker()
+    private var worker = Worker(tiny:UserDefaults.standard.bool(forKey:"useTiny"))
+    func select(tiny:Bool, done:@escaping(Bool)->Void) {
+        queue.async {
+            let next=Worker(tiny:tiny)
+            do {
+                try next.start()
+                self.worker.close(); self.worker=next; done(true)
+            } catch { next.close(); done(false) }
+        }
+    }
     private var failed = false
     private var backup = Data()
     func preload(_ ready:@escaping(Bool)->Void) {
