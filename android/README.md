@@ -1,6 +1,6 @@
-# Fn² для Android · 0.1 Alpha
+# Fn² для Android · 0.1.1 Alpha
 
-[Скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.1.0-alpha.1/fn-android-arm64.apk) · Android 9+ (API 28), 64-битная система ARM. На Samsung пока не испытано. Это отдельная клавиатура, а не расширение Samsung Keyboard. Обычная клавиатура остаётся на устройстве.
+[Скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.1.1-alpha.2/fn-android-arm64.apk) · Android 9+ (API 28), 64-битная система ARM. В 0.1.1 исправлена невидимая кнопка «Говорить». Установите поверх 0.1.0. Исправление ещё не проверено на Samsung. Это отдельная клавиатура, а не расширение Samsung Keyboard. Обычная клавиатура остаётся на устройстве.
 
 ## Первый запуск
 

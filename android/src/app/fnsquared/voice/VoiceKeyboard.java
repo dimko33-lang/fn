@@ -30,7 +30,10 @@ public final class VoiceKeyboard extends InputMethodService {
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private Button key(LinearLayout row,String title,View.OnClickListener tap){
         Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setTextSize(15);b.setOnClickListener(tap);b.setTextColor(0xffe6edf7);b.setBackgroundColor(0xff243046);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(54),1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,lp);return b;
+        LinearLayout.LayoutParams lp=row.getOrientation()==LinearLayout.VERTICAL
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(68))
+                : new LinearLayout.LayoutParams(0,dp(54),1);
+        lp.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,lp);return b;
     }
     @Override public boolean onEvaluateFullscreenMode(){return false;}
     @Override public View onCreateInputView(){
