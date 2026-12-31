@@ -23,11 +23,24 @@ import Carbon.HIToolbox
         guard let v=value(el,key),CFGetTypeID(v)==AXUIElementGetTypeID() else { return nil }
         return (v as! AXUIElement)
     }
+    private static func focused(_ app:AXUIElement,_ window:AXUIElement,_ id:String) -> AXUIElement? {
+        let current=element(app,kAXFocusedUIElementAttribute)
+        // Qt sometimes reports its window as focused instead of the active editor.
+        if id=="com.tdesktop.Telegram", current == nil || CFEqual(current!,window),
+           let children=value(window,kAXChildrenAttribute) as? [AXUIElement] {
+            let fields=children.filter { child in
+                guard let role=value(child,kAXRoleAttribute) as? String,[kAXTextFieldRole,kAXTextAreaRole].contains(role) else {return false}
+                return value(child,kAXFocusedAttribute) as? Bool == true
+            }
+            if fields.count==1 {return fields[0]}
+        }
+        return current
+    }
     init?() {
         guard !IsSecureEventInputEnabled(),AXIsProcessTrusted(),let front=NSWorkspace.shared.frontmostApplication else { return nil }
         pid=front.processIdentifier; identifier=front.bundleIdentifier ?? ""
         app=AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app,0.3)
-        guard let f=Self.element(app,kAXFocusedUIElementAttribute),let w=Self.element(app,kAXFocusedWindowAttribute),
+        guard let w=Self.element(app,kAXFocusedWindowAttribute),let f=Self.focused(app,w,identifier),
               Self.value(f,kAXSubroleAttribute) as? String != "AXSecureTextField" else { return nil }
         field=f; window=w; originalApp=front
         document=Self.value(w,kAXDocumentAttribute) as? String
@@ -79,7 +92,7 @@ import Carbon.HIToolbox
     func matches() -> Bool {
         guard validTarget(),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
               let w=Self.element(app,kAXFocusedWindowAttribute),CFEqual(w,window),
-              let f=Self.element(app,kAXFocusedUIElementAttribute),CFEqual(f,field),
+              let f=Self.focused(app,w,identifier),CFEqual(f,field),
               Self.value(f,kAXSubroleAttribute) as? String != "AXSecureTextField" else { return false }
         // A plain terminal is a valid paste target. If Pi was captured, never
         // fall through to a shell after Pi exits or the session changes.
@@ -104,8 +117,19 @@ import Carbon.HIToolbox
         guard matches(), let s=Self.value(field,kAXValueAttribute) as? NSString, s.length<=65535 else {return nil}
         return s
     }
+    private var stream:WordStream?
+    var needsReview:Bool {stream?.revised == true}
+    private var activity:[UInt32]=[]
+    private static func inputCounts() -> [UInt32] {
+        [CGEventType.keyDown,.leftMouseDown,.rightMouseDown,.otherMouseDown].map {CGEventSource.counterForEventType(.hidSystemState,eventType:$0)}
+    }
     func beginDirect() -> Bool {
-        guard !terminal, !plainTerminal, let role=Self.value(field,kAXRoleAttribute) as? String,
+        if terminal || identifier=="com.tdesktop.Telegram" || identifier=="ru.keepcoder.Telegram" {
+            guard matches(),let role=Self.value(field,kAXRoleAttribute) as? String,
+                  [kAXTextAreaRole,kAXTextFieldRole].contains(role),selection()?.length==0 else {return false}
+            activity=Self.inputCounts();stream=WordStream();return true
+        }
+        guard !plainTerminal, let role=Self.value(field,kAXRoleAttribute) as? String,
               [kAXTextAreaRole,kAXTextFieldRole].contains(role) else {return false}
         for attr in [kAXSelectedTextRangeAttribute,kAXSelectedTextAttribute] {
             var writable:DarwinBoolean=false
@@ -114,7 +138,22 @@ import Carbon.HIToolbox
         guard let text=snapshot(),let r=selection(),r.length==0,r.location>=0,r.location<=text.length else {return false}
         expected=text; anchor=r.location; return true
     }
-    func direct(_ text:String) -> Bool {
+    func direct(_ text:String, final:Bool=false) -> Bool {
+        if stream != nil {
+            guard let addition=stream?.next(Self.singleLine(text),final:final) else {return false}
+            if addition.isEmpty {return true}
+            guard matches(),selection()?.length==0,activity==Self.inputCounts(),
+                  CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift,.maskCommand,.maskAlternate,.maskControl]).isEmpty else {return false}
+            for scalar in addition.unicodeScalars {
+                guard activity==Self.inputCounts(),!IsSecureEventInputEnabled(),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
+                      let down=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true),let up=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:false) else {return false}
+                let units=Array(String(scalar).utf16)
+                for event in [down,up] {
+                    event.flags=[];event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units);event.postToPid(pid)
+                }
+            }
+            return true
+        }
         guard let old=expected,let now=snapshot(),now.isEqual(to:old as String),let caret=selection(),caret.location==anchor+written,caret.length==0 else {return false}
         let range=NSRange(location:anchor,length:written)
         let next=old.replacingCharacters(in:range,with:text) as NSString
@@ -249,6 +288,15 @@ import Carbon.HIToolbox
         return true
     }
     static func check() {
+        var words=WordStream()
+        precondition(words.next("Добрый",final:false)=="")
+        precondition(words.next("Добрый ден",final:false)=="Добрый")
+        precondition(words.next("Добрый день!",final:true)==" день!")
+        precondition(words.next("Вечер",final:true)==nil)
+        var revised=WordStream()
+        precondition(revised.next("В лесу",final:false)=="")
+        precondition(revised.next("В лесу гуляем",final:false)=="В лесу")
+        precondition(revised.next("В, лесу гуляем.",final:true)==" гуляем." && revised.revised)
         precondition(singleLine("Привет\nмир\r\t!")=="Привет мир  !")
         precondition(singleLine("текст 🐿️")=="текст 🐿️")
         precondition(pasteOnly("com.apple.Terminal",pi:nil))

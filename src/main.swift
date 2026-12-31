@@ -373,10 +373,11 @@ struct FnGesture {
                     defer {self.destination=nil}
                     let final=(try? result.get()) ?? ""
                     self.lastText=final.isEmpty ? recovered : final
-                    guard !bad, !self.directFailed, !final.isEmpty, self.destination?.direct(final)==true else {
+                    guard !bad, !self.directFailed, !final.isEmpty, self.destination?.direct(final,final:true)==true else {
                         self.show(self.lastText.isEmpty ? "Речь не распознана" : "Ввод остановлен · проверьте текст · копия в меню", "Fn !");return
                     }
-                    self.show("Введено · без Enter");return
+                    if self.destination?.needsReview==true {self.show("Есть уточнения · итог в меню Fn²", "Fn !")}
+                    else {self.show("Введено · без Enter")};return
                 }
                 if bad {
                     let saved = (try? result.get()).flatMap { $0.isEmpty ? nil : self.manuscript.accept($0) } ?? recovered
