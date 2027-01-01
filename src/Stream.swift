@@ -2,23 +2,29 @@ import AVFoundation
 import Foundation
 
 enum SpeechModel:String, CaseIterable {
-    case giga,tiny,dev,multi
+    case giga,tiny,dev,multi,nemo
     var title:String {
         switch self {
         case .giga:return "GigaAM v4"
         case .tiny:return "TinyASR · Telegram"
         case .dev:return "GigaAM Dev · ИТ-термины"
         case .multi:return "GigaAM Multi · 21 язык"
+        case .nemo:return "NVIDIA Nemotron · русский"
         }
     }
-    static var installed:Bool {
-        let path=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/FnSquared/Models/multi-v2-int8-1/ready")
+    var optionalPack:Bool {self == .multi || self == .nemo}
+    var shortName:String {self == .multi ? "Multi" : "Nemotron"}
+    var sizeMB:Int {self == .multi ? 802 : 790}
+    var installed:Bool {
+        guard optionalPack else {return true}
+        let folder=self == .multi ? "multi-v2-int8-1" : "nemotron-35-int4-1"
+        let path=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/FnSquared/Models/\(folder)/ready")
         return FileManager.default.fileExists(atPath:path.path)
     }
     static var current:SpeechModel {
         let prefs=UserDefaults.standard
         let model=SpeechModel(rawValue:prefs.string(forKey:"speechModel") ?? "") ?? (prefs.bool(forKey:"useTiny") ? .tiny : .giga)
-        return model == .multi && !installed ? .giga : model
+        return model.installed ? model : .giga
     }
     func save(){
         UserDefaults.standard.set(rawValue,forKey:"speechModel")

@@ -72,21 +72,22 @@ def run():
     direct_pref=pref.with_name('direct'); direct_mode=direct_pref.exists(); direct=None
     import catalog
     selection=pref.with_name('model.txt')
-    labels={'giga':'GigaAM v4','tiny':'TinyASR · Telegram','dev':'GigaAM Dev · ИТ-термины','multi':'GigaAM Multi · 21 язык'}
+    labels={'giga':'GigaAM v4','tiny':'TinyASR · Telegram','dev':'GigaAM Dev · ИТ-термины','multi':'GigaAM Multi · 21 язык','nemo':'NVIDIA Nemotron · русский'}
+    packs={'multi':('Multi',802,'Tdhdcd'),'nemo':('Nemotron',790,'onnx-community, INT4, экспериментальная версия с подсказкой русского языка')}
     model='tiny' if pref.exists() else 'giga'
     if selection.is_file():
         saved=selection.read_text(encoding='ascii',errors='ignore').strip()
         if saved in labels:model=saved
     try: engine=recognizer(model)
     except Exception:
-        if model not in ('dev','multi'):raise
+        if model not in ('dev','multi','nemo'):raise
         model='giga';engine=recognizer(model)
     downloading=False;progress=0
     if '--smoke' in sys.argv:
         assert c.sizeof(Key)==40 and c.sizeof(Focus)==72
         assert valid(RIGHT,0) and valid(CAPS,0) and valid(119,0) and valid(32,3) and not valid(65,0)
         for name in labels:
-            if name=='multi' and not catalog.installed():continue
+            if name in packs and not catalog.installed(name):continue
             test=recognizer(name); audio,results=queue.Queue(),queue.Queue()
             for _ in range(10): audio.put(bytes(3200))
             audio.put(None); decode(test,audio,results); test.close()
@@ -98,14 +99,17 @@ def run():
     def enqueue(action):
         def handler(icon,item): events.put((action,None))
         return handler
-    def fetch_multi():
+    def fetch_pack(key):
         try:
-            catalog.download(lambda p: events.put(('progress',p)) if p%5==0 else None)
+            catalog.download(lambda p: events.put(('progress',p)) if p%5==0 else None,key)
             events.put(('downloaded',True))
         except Exception:events.put(('downloaded',False))
-    def multi_title(item):
-        if downloading:return f'Загружаю Multi · {progress}%'
-        return labels['multi'] if catalog.installed() else 'Скачать Multi · 21 язык · 802 МБ…'
+    def pack_item(key):
+        name,size,_=packs[key]
+        def title(item):
+            if downloading==key:return f'Загружаю {name} · {progress}%'
+            return labels[key] if catalog.installed(key) else f'Скачать {labels[key]} · {size} МБ…'
+        return pystray.MenuItem(title,enqueue(key),radio=True,checked=lambda item:model==key,enabled=lambda item:not downloading)
     def copy():
         if not last: return
         import tkinter as tk
@@ -123,7 +127,8 @@ def run():
             pystray.MenuItem(labels['giga'],enqueue('giga'),radio=True,checked=lambda item:model=='giga'),
             pystray.MenuItem(labels['tiny'],enqueue('tiny'),radio=True,checked=lambda item:model=='tiny'),
             pystray.MenuItem(labels['dev'],enqueue('dev'),radio=True,checked=lambda item:model=='dev'),
-            pystray.MenuItem(multi_title,enqueue('multi'),radio=True,checked=lambda item:model=='multi',enabled=lambda item:not downloading),
+            pack_item('multi'),pack_item('nemo'),
+            pystray.MenuItem('Удалить Nemotron с диска…',enqueue('remove_nemo'),visible=lambda item:catalog.installed('nemo') and model!='nemo'),
             pystray.MenuItem('Удалить Multi с диска…',enqueue('remove_multi'),visible=lambda item:catalog.installed() and model!='multi'))),
         pystray.MenuItem('Назначить клавишу…',enqueue('choose')),
         pystray.MenuItem('Скопировать последнюю диктовку',enqueue('copy')),
@@ -159,18 +164,19 @@ def run():
             if action=='progress':
                 progress=value;icon.update_menu();continue
             if action=='downloaded':
-                downloading=False;icon.update_menu()
-                icon.notify('Multi загружена. Выберите её в меню «Модель».' if value else 'Не удалось скачать Multi. Проверьте сеть и свободное место.');continue
-            if action=='remove_multi' or (action=='multi' and not catalog.installed()):
-                if busy or downloading or model=='multi':continue
-                remove=action=='remove_multi'
-                prompt='Удалить Multi и освободить 802 МБ?' if remove else 'Скачать GigaAM Multi · 21 язык (802 МБ) с Hugging Face? ONNX: Tdhdcd.'
+                name=packs[downloading][0];downloading=False;icon.update_menu()
+                icon.notify(f'{name} загружена. Выберите её в меню «Модель».' if value else f'Не удалось скачать {name}. Проверьте сеть и свободное место.');continue
+            if action in ('remove_multi','remove_nemo') or (action in packs and not catalog.installed(action)):
+                key=action.removeprefix('remove_')
+                if busy or downloading or model==key:continue
+                name,size,source=packs[key];remove=action!=key
+                prompt=f'Удалить {name} и освободить {size} МБ?' if remove else f'Скачать {labels[key]} ({size} МБ) с Hugging Face? ONNX: {source}.'
                 if user.MessageBoxW(None,prompt,'Fn²',0x10024)!=6:continue
                 if remove:
-                    try: catalog.remove()
-                    except OSError: icon.notify('Не удалось удалить Multi.')
+                    try: catalog.remove(key)
+                    except OSError: icon.notify(f'Не удалось удалить {name}.')
                 else:
-                    progress=0;downloading=True;threading.Thread(target=fetch_multi,daemon=True).start()
+                    progress=0;downloading=key;threading.Thread(target=fetch_pack,args=(key,),daemon=True).start()
                 icon.update_menu();continue
             if action in labels:
                 if busy: icon.notify('Сначала завершите диктовку.'); continue

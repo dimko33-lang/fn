@@ -2,13 +2,22 @@
 
 Встроенные GigaAM v4 и TinyASR работают без сети. Обычная GigaAM v4 по-прежнему использует свои исходные графы. Выбор **Dev** меняет только `decoder.onnx` и `joint.onnx` в следующем сеансе. Автоматической подмены русских слов нет.
 
+## NVIDIA Nemotron 3.5 Streaming · Mac и Windows
+
+Экспериментальная альтернатива Giga. В меню «Модель» выберите загрузку Nemotron (790 МБ), затем выберите установленную модель. Многоязычный движок настроен на русский (`ru-RU`, не автоопределение). Для удаления переключитесь на другую модель. На Android этого пакета пока нет.
+
+[Исходная модель NVIDIA](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) · [конвертация onnx-community INT4](https://huggingface.co/onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4/tree/8364d9e2dd9da23789b480bdbba9e423717e42ee) · [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/). Веса не входят в Fn². В карточке конвертации есть противоречивые метки лицензии, не следует считать веса просто MIT. Загрузчик получает с Hugging Face семь файлов по закреплённой ревизии, проверяет размер и SHA-256 каждого до установки, затем сверяет их при загрузке модели. Распознавание не требует сети. Окно обработки 560 мс. В тесте на Intel Mac процесс модели занял около 1 ГиБ памяти.
+
+## Сравнение на своей записи
+
+Для разработчиков: `python3 -B models/compare.py "$HOME/Applications/Fn².app/Contents/Resources" sample.wav giga dev nemo --reference correct.txt`. Windows: укажите путь к распакованному каталогу `Fn` вместо `Contents/Resources`. Используйте сборку с нужными движками и только установленные модели (`giga`, `dev`, `tiny`, `multi`, `nemo`). WAV — 16 кГц, моно, PCM16 до 180 секунд. Скрипт не включает микрофон. Текст печатается в терминале. `load_s` — запуск процесса и загрузка, `compute_s` — обработка готовой записи, `first_audio_s` — сколько звука было подано до первой гипотезы, не задержка живого вывода. Без необязательного эталона UTF-8 ошибки не считаются. WER не учитывает пунктуацию, регистр и разницу ё/е.
+
 ## Ещё модели с русским языком · кандидаты, не загрузки
 
 На 1 января 2027 года проверили [русский рейтинг ESpeech](https://huggingface.co/spaces/ESpeech/russian_asr_leaderboard). Дата теста на странице — 7 мая 2026 года, последнее изменение страницы — 28 ноября. Здесь средний процент ошибок в словах (WER), меньше — лучше. Это не измерения потоковых сборок Fn². Для ориентира: первые две строки рейтинга — GigaAM Multilingual v2 RNNT (6,68%) и GigaAM v4 RNNT (7,08%), обе без форматирования. Для вариантов E2E с оформлением текста — 7,65% и 8,20% соответственно.
 
 | Кандидат | WER в ESpeech | Зачем проверять |
 |---|---:|---|
-| [NVIDIA Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) | нет замера | Потоковый ввод. Не путать с Transcribe 30B в таблице. |
 | [NVIDIA Parakeet TDT v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | 14,85% | Проверить переключения языков внутри фразы и задержку на CPU. |
 | [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3) / [Turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | 15,44% / 16,15% | Сравнить законченную фразу с потоковым текстом в редакторе. |
 | [Qwen3-ASR 1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) | 16,55% | Проверить, помогает ли контекст с именами и названиями проектов. |

@@ -17,7 +17,7 @@ mkdir -p "$app/Contents/Frameworks"
 tar -xf "$sparkle" -C "$app/Contents/Frameworks" Sparkle.framework
 codesign --verify --deep --strict "$app/Contents/Frameworks/Sparkle.framework"
 tar -xOf "$sparkle" LICENSE > "$r/Sparkle-LICENSE.txt"
-cp src/{FnVoice.icns,catalog.py,streaming.py,tiny_engine.py} vendor/weights/silero.gguf "$r/"
+cp src/{FnVoice.icns,catalog.py,streaming.py,nemotron.py,tiny_engine.py} vendor/weights/silero.gguf "$r/"
 mkdir "$r/tiny"
 cp vendor/tiny/{LICENSE,NOTICE.txt,en-ru-uk.tzf,tinypar.tpar,silero_vad.onnx,libtinyasr.dylib} "$r/tiny/"
 lipo "$r/tiny/libtinyasr.dylib" -verify_arch arm64 x86_64

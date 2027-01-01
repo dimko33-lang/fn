@@ -45,7 +45,7 @@ import runpy
 for name in ('LICENSE','NOTICE.txt','tinyasr.dll','en-ru-uk.tzf','tinypar.tpar','silero_vad.onnx'):
     shutil.copy(Path('vendor/tiny')/name,out/'tiny')
 subprocess.run([sys.executable,'models/prepare.py',str(out/'dev'),str(out/'model/pieces.txt')],check=True)
-for name in ['src/catalog.py','src/streaming.py','src/tiny_engine.py','windows/app.py','windows/live.py','windows/shortcut.py','windows/updates.py','windows/README.md']: shutil.copy(name,out)
+for name in ['src/catalog.py','src/nemotron.py','src/streaming.py','src/tiny_engine.py','windows/app.py','windows/live.py','windows/shortcut.py','windows/updates.py','windows/README.md']: shutil.copy(name,out)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'live.dll'),'windows/live.c','-luser32','-lgdi32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-municode','-o',str(out/'replace.exe'),'windows/replace.c','-luser32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'shortcut.dll'),'windows/shortcut.c','-luser32'],check=True)

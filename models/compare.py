@@ -1,0 +1,57 @@
+"""Local desktop benchmark. No microphone, storage of audio or network access."""
+import argparse,json,os,re,struct,subprocess,sys,time,wave
+from pathlib import Path
+
+
+def wer(reference,text):
+    def words(s):return re.findall(r'\w+',s.casefold().replace('ё','е'))
+    ref,hyp=words(reference),words(text)
+    if not ref:raise ValueError('Empty reference')
+    row=list(range(len(hyp)+1))
+    for i,word in enumerate(ref,1):
+        prev=row;row=[i]
+        for j,token in enumerate(hyp,1):row.append(min(prev[j]+1,row[-1]+1,prev[j-1]+(word!=token)))
+    return round(row[-1]*100/len(ref),2)
+
+
+def compare(root,name,raw):
+    mac=sys.platform=='darwin'
+    runtime=root/'runtime'/os.uname().machine if mac else root/'python'
+    python=runtime/'python/bin/python3.12' if mac else runtime/'python.exe'
+    env=os.environ.copy()
+    if mac:env['TRANSCRIBE_LIBRARY']=str(runtime/'libtranscribe.dylib')
+    start=time.perf_counter()
+    with subprocess.Popen([python,'-IB',root/'streaming.py','--'+name],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+        def request(code,chunk=None):
+            if chunk is not None:
+                proc.stdin.write(struct.pack('<I',len(chunk))+chunk);proc.stdin.flush()
+            size,=struct.unpack('<I',proc.stdout.read(4));kind,text=json.loads(proc.stdout.read(size))
+            if kind not in code:raise RuntimeError(kind)
+            return text
+        request(('ready',));ready=time.perf_counter();first=None;updates=0
+        for i in range(0,len(raw),3200):
+            chunk=raw[i:i+3200]
+            if request(('ok','partial'),chunk):
+                updates+=1
+                if first is None:first=round((i+len(chunk))/32000,3)
+        text=request(('final',),b'');elapsed=time.perf_counter()-ready;proc.stdin.close()
+        if proc.wait()!=0:raise RuntimeError(name)
+    return dict(model=name,load_s=round(ready-start,3),compute_s=round(elapsed,3),first_audio_s=first,updates=updates,text=text)
+
+
+def main():
+    cli=argparse.ArgumentParser(description='Compare installed Fn² models on the same mono 16 kHz PCM16 WAV file')
+    cli.add_argument('resources',type=Path);cli.add_argument('wav',type=Path)
+    cli.add_argument('models',nargs='+',choices=['giga','tiny','dev','multi','nemo'])
+    cli.add_argument('--reference',type=Path,help='Optional UTF-8 reference transcript')
+    args=cli.parse_args()
+    with wave.open(str(args.wav)) as f:
+        if f.getparams()[:3]!=(1,2,16000) or not 0<f.getnframes()<=16000*180:cli.error('Expected 1–180 s of mono 16 kHz PCM16 WAV')
+        raw=f.readframes(f.getnframes())
+    ref=args.reference.read_text(encoding='utf-8') if args.reference else None
+    for name in args.models:
+        result=compare(args.resources.resolve(),name,raw)
+        if ref is not None:result['wer_percent']=wer(ref,result['text'])
+        print(json.dumps(result,ensure_ascii=False),flush=True)
+
+if __name__=='__main__':main()

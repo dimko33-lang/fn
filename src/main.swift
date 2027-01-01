@@ -121,46 +121,51 @@ struct FnGesture {
     var busy = false
     private let updates = Updates()
     private var modelItems=[NSMenuItem]()
-    private let removeItem=NSMenuItem(title:"Удалить Multi с диска…",action:#selector(manageMulti(_:)),keyEquivalent:"")
+    private var removals=[NSMenuItem]()
     private var managing=false
     private func refreshModels(){
-        let installed=SpeechModel.installed
         for (entry,model) in zip(modelItems,SpeechModel.allCases){
             entry.state = model == SpeechModel.current ? .on : .off
-            entry.title = model == .multi && !installed ? "Скачать Multi · 21 язык · 802 МБ…" : model.title
+            entry.title = model.installed ? model.title : "Скачать \(model.title) · \(model.sizeMB) МБ…"
         }
-        removeItem.isHidden = !installed || SpeechModel.current == .multi
+        for entry in removals {
+            let pack=SpeechModel.allCases[entry.tag]
+            entry.title="Удалить \(pack.shortName) с диска…"
+            entry.isHidden = !pack.installed || SpeechModel.current == pack
+        }
     }
-    @objc func manageMulti(_ item:NSMenuItem){
+    @objc func managePack(_ item:NSMenuItem){
         guard !managing && !busy && recorder == nil else { NSSound.beep();return }
-        let remove=item===removeItem
-        guard !remove || SpeechModel.current != .multi else {return}
-        let alert=NSAlert();alert.messageText=remove ? "Удалить GigaAM Multi?" : "Скачать GigaAM Multi?"
-        alert.informativeText=remove ? "Освободится около 802 МБ. Встроенные модели останутся." : "21 язык, включая русский. 802 МБ с Hugging Face (ONNX: Tdhdcd). После загрузки выберите Multi в меню «Модель»."
+        let pack=SpeechModel.allCases[item.tag], remove=removals.contains(item)
+        guard pack.optionalPack, !remove || SpeechModel.current != pack else {return}
+        let name=pack.shortName
+        let alert=NSAlert();alert.messageText=remove ? "Удалить \(name)?" : "Скачать \(name)?"
+        let details=pack == .multi ? "21 язык, включая русский. ONNX: Tdhdcd." : "NVIDIA Nemotron 3.5 Streaming. Многоязычная модель с подсказкой русского языка. Экспериментальная версия INT4 от onnx-community."
+        alert.informativeText=remove ? "Освободится около \(pack.sizeMB) МБ. Встроенные модели останутся." : "\(details) \(pack.sizeMB) МБ с Hugging Face. После загрузки выберите \(name) в меню «Модель»."
         alert.addButton(withTitle:remove ? "Удалить" : "Скачать");alert.addButton(withTitle:"Отмена")
         guard alert.runModal() == .alertFirstButtonReturn, !busy, recorder == nil else {return}
-        managing=true;item.title=remove ? "Удаляю Multi…" : "Загружаю Multi…"
+        managing=true;item.title=remove ? "Удаляю \(name)…" : "Загружаю \(name)…"
         DispatchQueue.global(qos:.utility).async {
             var ok=false
             do {
                 let p=try Worker.python(), pipe=Pipe()
                 guard let script=Bundle.main.url(forResource:"catalog",withExtension:"py") else {throw Failure("Нет каталога")}
-                p.arguments=["-IB",script.path,remove ? "remove":"download"]
+                p.arguments=["-IB",script.path,remove ? "remove":"download",pack.rawValue]
                 p.standardOutput=pipe;p.standardError=FileHandle.nullDevice
                 try p.run()
                 while true {
                     let data=pipe.fileHandleForReading.availableData
                     if data.isEmpty {break}
                     if let n=String(decoding:data,as:UTF8.self).split(separator:"\n").last.flatMap({Int($0)}) {
-                        DispatchQueue.main.async {self.modelItems.last?.title="Загружаю Multi · \(n)%"}
+                        DispatchQueue.main.async {item.title="Загружаю \(name) · \(n)%"}
                     }
                 }
                 p.waitUntilExit();ok=p.terminationStatus==0
             }catch{}
             let success=ok
             DispatchQueue.main.async {
-                self.managing=false;self.removeItem.title="Удалить Multi с диска…";self.refreshModels()
-                if !success {let a=NSAlert();a.messageText="Не удалось изменить каталог Multi";a.informativeText="Проверьте сеть и свободное место.";a.runModal()}
+                self.managing=false;self.refreshModels()
+                if !success {let a=NSAlert();a.messageText="Не удалось изменить каталог \(name)";a.informativeText="Проверьте сеть и свободное место.";a.runModal()}
             }
         }
     }
@@ -168,9 +173,9 @@ struct FnGesture {
         guard !busy && recorder == nil else { NSSound.beep();return }
         guard item.state != .on else {return}
         let model=SpeechModel.allCases[item.tag]
-        if model == .multi {
+        if model.optionalPack {
             guard !managing else {return}
-            if !SpeechModel.installed {manageMulti(item);return}
+            if !model.installed {managePack(item);return}
         }
         busy=true;show("Загрузка модели…", "Fn² …")
         speech.select(model:model) { [weak self] ok in
@@ -297,7 +302,11 @@ struct FnGesture {
             let item=models.addItem(withTitle:model.title,action:#selector(selectModel(_:)),keyEquivalent:"")
             item.tag=index;item.target=self;modelItems.append(item)
         }
-        removeItem.target=self;models.addItem(removeItem);refreshModels()
+        for (index,model) in SpeechModel.allCases.enumerated() where model.optionalPack {
+            let item=models.addItem(withTitle:"",action:#selector(managePack(_:)),keyEquivalent:"")
+            item.tag=index;item.target=self;removals.append(item)
+        }
+        refreshModels()
         menu.addItem(withTitle:"Модель",action:nil,keyEquivalent:"").submenu=models
         menu.addItem(withTitle:"Назначить клавишу…",action:#selector(selectShortcut),keyEquivalent:"").target = self
         menu.addItem(.separator())
@@ -322,7 +331,7 @@ struct FnGesture {
         speech.preload { [weak self] loaded in
             if !loaded { DispatchQueue.main.async {
                 guard let self else {return}
-                if SpeechModel.current == .multi && !self.busy && self.recorder == nil {self.selectModel(self.modelItems[0])}
+                if SpeechModel.current.optionalPack && !self.busy && self.recorder == nil {self.selectModel(self.modelItems[0])}
                 else {self.show("Не удалось загрузить модель", "Fn² !")}
             }}
         }

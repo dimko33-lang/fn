@@ -119,7 +119,13 @@ class SpeechGate:
 
 class Giga:
     def __init__(self,name='giga'):
-        self.engine=Engine(name=name); self.gate=SpeechGate()
+        if name=='nemo':
+            if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
+            import catalog
+            from nemotron import Nemotron
+            self.engine=Nemotron(catalog.verified(name),graph)
+        else:self.engine=Engine(name=name)
+        self.gate=SpeechGate()
     def reset(self):
         self.engine.reset(); self.gate.reset()
     def feed(self,raw):
@@ -132,7 +138,7 @@ class Giga:
     def close(self): pass
 
 def recognizer(name):
-    if name in ('giga','dev','multi'): return Giga(name)
+    if name in ('giga','dev','multi','nemo'): return Giga(name)
     if name!='tiny': raise ValueError('Unknown engine')
     if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
     from tiny_engine import Tiny
@@ -168,4 +174,4 @@ if __name__=='__main__':
                     count+=1
             t=time.perf_counter(); value=engine.feed(b'',True)
             print('context',ms,'first',first,'updates',count,'total',time.perf_counter()-start,'flush',time.perf_counter()-t,'rss',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//2**20,value,flush=True)
-    else: serve(recognizer(next((m for m in ('tiny','dev','multi') if '--'+m in sys.argv),'giga')))
+    else: serve(recognizer(next((m for m in ('tiny','dev','multi','nemo') if '--'+m in sys.argv),'giga')))

@@ -21,6 +21,22 @@ class CatalogTest(unittest.TestCase):
         provider=(ROOT/'android/updater/ModelStream.java').read_text()
         for field in ('id','url','size'):self.assertIn(str(data[field]),provider)
 
+    def test_nemotron(self):
+        self.assertEqual(sum(f[1] for f in catalog.NEMO_FILES),790454260)
+        files=[('weights',3,digest(b'abc')),('tokens',2,digest(b'42'))]
+        with tempfile.TemporaryDirectory() as tmp,patch.object(catalog,'PARENT',Path(tmp)),patch.object(catalog,'NEMO',Path(tmp)/'nemo'),patch.object(catalog,'MULTI',Path(tmp)/'multi'),patch.object(catalog,'NEMO_FILES',files):
+            for broken in (b'4',b'41',b'420'):
+                with patch('urllib.request.urlopen',side_effect=[Response(b'abc'),Response(broken)]),self.assertRaises((ValueError,EOFError)):
+                    catalog.download(model='nemo')
+                self.assertEqual(list(Path(tmp).iterdir()),[])
+            with patch('urllib.request.urlopen',side_effect=[Response(b'abc'),Response(b'42')]) as network:
+                catalog.download(model='nemo');catalog.download(model='nemo');self.assertEqual(network.call_count,2)
+            self.assertFalse(catalog.installed());self.assertTrue(catalog.installed('nemo'))
+            (catalog.verified('nemo')/'tokens').write_bytes(b'52')
+            with self.assertRaises(ValueError):catalog.verified('nemo')
+            catalog.remove('nemo');self.assertFalse(catalog.installed('nemo'))
+            with self.assertRaises(KeyError):catalog.remove('../')
+
     def test_stream(self):
         body=b'test pack';header=bytearray(512);header[:9]=b'step.onnx';header[156]=48
         raw=bytes(header)+body.ljust(512,b'\0')+bytes(1024)
