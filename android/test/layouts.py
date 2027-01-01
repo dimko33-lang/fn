@@ -6,9 +6,14 @@ import xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 a='{http://schemas.android.com/apk/res/android}'
 bar=ET.parse(root/'res/layout/toolbar.xml').getroot()
-assert len(bar)==2 and bar[1].get(a+'id')=='@+id/mic'
-assert 'right' in bar[1].get(a+'layout_gravity')
-assert bar[1].get(a+'layout_width')=='48dp'
+assert len(bar)==3 and bar[2].get(a+'id')=='@+id/mic'
+assert 'right' in bar[2].get(a+'layout_gravity')
+assert bar[2].get(a+'layout_width')=='48dp'
+assert bar[1].get(a+'id')=='@+id/squirrel' and bar[1].get(a+'layout_gravity')=='center'
+assert bar[1].get(a+'layout_width')==bar[1].get(a+'layout_height')=='48dp'
+for width in (240,280,300,314,354,405,580,780):
+    x=max(2*66,(width-48)//2)
+    assert 132<=x and x+48<=width-48
 assert 'left' in bar[0].get(a+'layout_gravity')
 assert [b.get(a+'text') for b in bar[0]]==['Giga','Tiny']
 
