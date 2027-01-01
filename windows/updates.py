@@ -1,13 +1,40 @@
 """WinSparkle verifies Ed25519 signatures before offering the portable ZIP."""
 import ctypes as c
-import os, shutil, subprocess, tempfile, threading, time, zipfile
+import hashlib, json, os, shutil, subprocess, tempfile, threading, time, zipfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
-FEED=b'https://raw.githubusercontent.com/dimko33-lang/fn/main/updates/windows.xml'
+FEED=b'https://raw.githubusercontent.com/dimko33-lang/fn/main/updates/windows-small.xml'
 PUBLIC_KEY=b'ogk9U+RPac/ktLWZqIt7G9rD7jxCAML+bLjKwTOo+PY='
-BUILD=24
-VERSION='3.5.1'
+BUILD=25
+VERSION='3.6'
+
+# WinSparkle authenticates the whole archive, including this reuse manifest.
+# Only copy files named by the signed release, never overlay an installation tree.
+REUSE='Fn/reuse.json'
+def reuse(z,root,folder):
+    if REUSE not in z.namelist():return
+    if z.getinfo(REUSE).file_size>2*1024**2:raise ValueError('Large manifest')
+    records=json.loads(z.read(REUSE))
+    if not isinstance(records,dict):raise ValueError('Unexpected manifest')
+    root=root.resolve(strict=True)
+    total=sum(i.file_size for i in z.infolist())
+    for name,digest in records.items():
+        parts=name.split('/')
+        if (len(parts)<2 or parts[0] not in ('model','tiny','native','python') or
+            any(not part or part.endswith((' ','.')) or ':' in part or '\\' in part for part in parts)):
+            raise ValueError('Unexpected component path')
+        src=root.joinpath(*parts);dst=(folder/'Fn').joinpath(*parts)
+        if not src.is_file() or src.resolve()!=src.absolute() or dst.exists():raise ValueError('Missing or redirected component')
+        total+=src.stat().st_size
+        if total>1400*1024**2:raise ValueError('oversize')
+        dst.parent.mkdir(parents=True,exist_ok=True)
+        h=hashlib.sha256()
+        with src.open('rb') as current,dst.open('xb') as fresh:
+            for block in iter(lambda:current.read(1024**2),b''):
+                h.update(block);fresh.write(block)
+        if h.hexdigest()!=digest:raise ValueError('Local component mismatch')
+    (folder/REUSE).unlink()
 
 def stage(archive,root=ROOT):
     if root.is_symlink() or root.name.casefold()!='fn' or not (root/'Fn.exe').is_file():
@@ -19,11 +46,13 @@ def stage(archive,root=ROOT):
             if not name.startswith('Fn/') or any(ch in name for ch in ':\\') or any(part in ('','.','..') for part in name.split('/')):
                 raise ValueError('Unexpected archive path')
         if int(z.read('Fn/build.txt'))<=BUILD: raise ValueError('Not a new Windows build')
-        for name in ('Fn.exe','app.py','python/pythonw.exe','model/step.onnx','WinSparkle.dll','replace.exe'):
-            if not z.getinfo('Fn/'+name).file_size: raise ValueError('Missing component')
         folder=Path(tempfile.mkdtemp(prefix='Fn-update-',dir=root.parent))
         try:
             z.extractall(folder)
+            reuse(z,root,folder)
+            for name in ('Fn.exe','app.py','python/pythonw.exe','model/step.onnx','WinSparkle.dll','replace.exe'):
+                component=folder/'Fn'/name
+                if not component.is_file() or not component.stat().st_size:raise ValueError('Missing component')
             shutil.copyfile(root/'replace.exe',folder/'replace.exe')
         except Exception:
             shutil.rmtree(folder,ignore_errors=True); raise
@@ -84,6 +113,7 @@ class Updates:
             subprocess.Popen([str(folder/'replace.exe'),str(os.getpid()),str(ROOT),str(folder/'Fn'),str(folder/'previous')],cwd=folder,creationflags=subprocess.CREATE_NO_WINDOW)
             return 1
         except Exception:
-            self.installing=False; return -1
+            self.installing=False
+            self.events.put(('update_failed',None)); return -1
     def close(self):
         self.lib.win_sparkle_cleanup()

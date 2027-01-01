@@ -16,7 +16,14 @@ final class Links {
     }
     static void chat(Context context){ open(context,ROOM); }
     static void updates(Context context){
-        Toast.makeText(context,"Установлена Fn² "+version(context)+". Сравните с версией на GitHub.",Toast.LENGTH_LONG).show();
+        String updater="app.fnsquared.updater";
+        if(context.getPackageManager().checkSignatures(context.getPackageName(),updater)==android.content.pm.PackageManager.SIGNATURE_MATCH){
+            try {
+                context.startActivity(new Intent().setClassName(updater,updater+".Check").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch(ActivityNotFoundException | SecurityException ignored){}
+        }
+        Toast.makeText(context,"Fn² "+version(context)+". Для небольших обновлений установите «Fn² Обновления».",Toast.LENGTH_LONG).show();
         open(context,ANDROID);
     }
     private static void open(Context context,String link){

@@ -31,10 +31,11 @@ public final class VoiceKeyboard extends InputMethodService {
         key.setText(active && switching?"…":label);
         key.setEnabled(!switching && run==null);
     }
-    private Button squirrel;
+    private Button squirrel,updatesKey;
     private void modelsUI(){
         style(gigaKey,giga,"Giga");style(tinyKey,!giga,"Tiny");
-        squirrel.setEnabled(run==null && !switching && !destroyed);
+        boolean ready=run==null && !switching && !destroyed;
+        for(Button key:new Button[]{squirrel,updatesKey}){key.setEnabled(ready);key.setAlpha(ready?1f:0.4f);}
     }
     private void openLink(boolean updates){
         if(run!=null || switching || destroyed || !isInputViewShown())return;
@@ -108,14 +109,8 @@ public final class VoiceKeyboard extends InputMethodService {
         gigaKey.setOnClickListener(v->select(true));tinyKey.setOnClickListener(v->select(false));
         squirrel=box.findViewById(R.id.squirrel);
         squirrel.setOnClickListener(v->openLink(false));
-        squirrel.setOnLongClickListener(v->{openLink(true);return true;});
-        // Keep the shortcut clear of both controls even in split-screen mode.
-        View models=(View)gigaKey.getParent();
-        ((View)squirrel.getParent()).addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            int x=Math.max(models.getRight(),squirrel.getLeft());
-            squirrel.setTranslationX(x-squirrel.getLeft());
-            squirrel.setVisibility(x+squirrel.getWidth()<=mic.getLeft()?View.VISIBLE:View.INVISIBLE);
-        });
+        updatesKey=box.findViewById(R.id.updates);
+        updatesKey.setOnClickListener(v->openLink(true));
         KeySurface keys=(KeySurface)getLayoutInflater().inflate(R.layout.keys,box,false);
         typing=new Typing(this,keys,getMaxWidth()-2*edge);
         box.addView(keys,new LinearLayout.LayoutParams(-1,keys.getKeyboard().getHeight()));

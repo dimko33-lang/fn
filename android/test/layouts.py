@@ -6,16 +6,17 @@ import xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 a='{http://schemas.android.com/apk/res/android}'
 bar=ET.parse(root/'res/layout/toolbar.xml').getroot()
-assert len(bar)==3 and bar[2].get(a+'id')=='@+id/mic'
-assert 'right' in bar[2].get(a+'layout_gravity')
-assert bar[2].get(a+'layout_width')=='48dp'
-assert bar[1].get(a+'id')=='@+id/squirrel' and bar[1].get(a+'layout_gravity')=='center'
-assert bar[1].get(a+'layout_width')==bar[1].get(a+'layout_height')=='48dp'
-for width in (240,280,300,314,354,405,580,780):
-    x=max(2*66,(width-48)//2)
-    assert 132<=x and x+48<=width-48
-assert 'left' in bar[0].get(a+'layout_gravity')
-assert [b.get(a+'text') for b in bar[0]]==['Giga','Tiny']
+assert bar.tag=='app.fnsquared.voice.Toolbar'
+assert [b.get(a+'id') for b in bar if b.tag!='Space']==['@+id/'+n for n in ('giga','tiny','squirrel','updates','mic')]
+assert bar[-1].get(a+'layout_width')=='48dp'
+assert [b.get(a+'text') for b in bar[:2]]==['Giga','Tiny']
+for width in (220,240,280,300,314,354,405,580,780):
+    key=min(66,(width-144)//2) if width>=240 else (width-48)//4
+    room=width-2*key-48
+    chat=96 if room>=148 else min(48,room//2)
+    update=142 if room>=246 else min(48,room-chat)
+    assert min(chat,update,key)>=42 and chat+update<=room
+    if width>500:assert (chat,update)==(96,142)
 
 def dim(path,name):
     node=ET.parse(root/'res'/path).find(f"dimen[@name='{name}']")

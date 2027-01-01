@@ -1,15 +1,18 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="48dp">
-    <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_gravity="left|center_vertical" android:layoutDirection="ltr" android:orientation="horizontal">
-        <Button android:id="@+id/giga" style="@style/ModelKey" android:text="Giga" />
-        <Button android:id="@+id/tiny" style="@style/ModelKey" android:text="Tiny" />
-    </LinearLayout>
-    <Button android:id="@+id/squirrel" android:layout_width="48dp" android:layout_height="48dp"
-        android:layout_gravity="center" android:gravity="center" android:padding="0dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless" android:text="🐿️"
-        android:textSize="24dp" android:includeFontPadding="false" android:textAllCaps="false"
-        android:contentDescription="Поговорить с Никитой. Удерживайте, чтобы посмотреть обновления" />
+<app.fnsquared.voice.Toolbar xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="48dp"
+    android:orientation="horizontal" android:gravity="center_vertical" android:layoutDirection="ltr">
+    <Button android:id="@+id/giga" style="@style/ModelKey" android:text="Giga" />
+    <Button android:id="@+id/tiny" style="@style/ModelKey" android:text="Tiny" />
+    <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+    <Button android:id="@+id/squirrel" style="@style/ModelKey" android:layout_width="wrap_content"
+        android:minWidth="48dp" android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:text="🐿️" android:textSize="22dp" android:textColor="#f0eff4"
+        android:contentDescription="Поговорить с Никитой в Telegram" />
+    <Button android:id="@+id/updates" style="@style/ModelKey" android:layout_width="wrap_content"
+        android:minWidth="48dp" android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:text="↻" android:textSize="26dp" android:textColor="#b5caff"
+        android:contentDescription="Проверить обновления Fn²" />
+    <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
     <ImageButton android:id="@+id/mic" android:layout_width="48dp" android:layout_height="48dp"
-        android:layout_gravity="right|center_vertical" android:padding="0dp" android:scaleType="center"
-        android:background="@null" android:src="@drawable/microphone" />
-</FrameLayout>
+        android:padding="0dp" android:scaleType="center" android:background="@null" android:src="@drawable/microphone" />
+</app.fnsquared.voice.Toolbar>

@@ -153,6 +153,8 @@ def run():
                 try: os.startfile('https://t.me/+qVu-MWiMnkxiNjNi')
                 except OSError: icon.notify('Не удалось открыть LightRoom в Telegram.')
                 continue
+            if action=='update_failed':
+                icon.notify('Не удалось собрать обновление. Скачайте полный ZIP с github.com/dimko33-lang/fn.'); continue
             if action=='update':
                 if busy: icon.notify('Сначала завершите диктовку.'); continue
                 updates.check(); continue
