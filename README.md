@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 28)](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) · [Скачать для Windows (Alpha 6)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.5.1-alpha.6/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.5.2-alpha.9/fn-android-arm64.apk)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 28)](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) · [Скачать для Windows (Alpha 7)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.6.0-alpha.10/fn-android-arm64.apk) · [Обновить Android без моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -54,17 +54,21 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.5.2-alpha.9/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка GigaAM v4 или TinyASR. Выбор модели — прямо на клавиатуре слева вверху.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.6.0-alpha.10/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка GigaAM v4 или TinyASR. Выбор модели — прямо на клавиатуре слева вверху.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
 | macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.5.5 Preview 28](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) |
-| Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.5.1 Alpha 6](https://github.com/dimko33-lang/fn/releases/download/windows-v3.5.1-alpha.6/fn-windows-x64.zip) |
-| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.5.2 Alpha 9](https://github.com/dimko33-lang/fn/releases/download/android-v0.5.2-alpha.9/fn-android-arm64.apk) |
+| Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.6 Alpha 7](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) |
+| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.6.0 Alpha 10](https://github.com/dimko33-lang/fn/releases/download/android-v0.6.0-alpha.10/fn-android-arm64.apk) |
 
 ## Обновления
 
-С версии 3.3 Fn² раз в сутки проверяет наличие новой сборки на GitHub. Загрузка и установка — с вашего согласия. У 3.2 и более ранних версий этой функции нет: один раз обновитесь вручную. На Mac поместите приложение в «Программы», на Windows оставьте его в отдельной папке `Fn` с правом записи.
+**Android:** [Fn² Обновления](android/README.md) — отдельная утилита для небольших обновлений. Клавиатура не получает доступ к сети. Для первой установки по-прежнему нужен полный APK.
+
+**Mac:** Sparkle скачивает разницу между поддерживаемыми сборками, иначе полный ZIP. **Windows:** начиная со сборки 25 поддерживаются подписанные пакеты с повторным использованием неизменившихся файлов. При переходе со сборки 24 ещё нужен полный ZIP. Не распаковывайте `fn-windows-small.zip` вручную.
+
+С версии 3.3 на компьютере Fn² раз в сутки проверяет наличие новой сборки на GitHub. Загрузка и установка — с вашего согласия. У 3.2 и более ранних версий этой функции нет: один раз обновитесь вручную. На Mac поместите приложение в «Программы», на Windows оставьте его в отдельной папке `Fn` с правом записи.
 
 В меню Fn² выберите **«Проверить обновления…»** для ручной проверки. Чтобы работать без фоновых запросов к GitHub, отключите **«Проверять раз в сутки»**. Распознавание не требует сети. Записи и расшифровки в проверке обновлений не участвуют.
 
@@ -100,9 +104,9 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
 
-## Android 0.5.2 · 🐿️
+## Android 0.6.0 · 🐿️ Никита и ↻ Обновления
 
-Нажми на белочку в центре клавиатуры над цифрами — откроется LightRoom. Удерживай — увидишь установленную версию и [страницу обновлений Android](android/README.md). На ней можно вручную скачать новый APK и установить поверх прежнего. Во время диктовки белочка отдыхает.
+Нажми на белочку над цифрами — откроется LightRoom. Рядом отдельная кнопка ↻ для [обновлений](android/README.md). Удерживать ничего не нужно. Во время диктовки белочка отдыхает.
 
 ## Mac 3.5.5 · Windows 3.5.1 · Android 0.5.1 — Поговорить с Никитой…
 
@@ -166,7 +170,13 @@ GigaAM v4 использует нативный стриминг с контек
 
 ## Подготовка подписанного обновления
 
-На машине выпуска распакуйте проверенный архив Sparkle из `vendor/Sparkle.tar.xz` в `vendor/sparkle`. Увеличьте номер сборки в `src/Info.plist` и `windows/updates.py`. Для двух готовых архивов в одной папке выполните `python3 updates/sign.py dist/3.3` (подставьте свою папку). Ключ подписи обновлений хранится в связке ключей отдельно от подписи приложения. Сначала опубликуйте оба ZIP в GitHub Releases с тегом, выведенным скриптом, затем добавьте сгенерированные XML в `main`. Не редактируйте подписанный XML вручную. В форках замените адреса и ключи собственными.
+Распакуйте проверенный Sparkle в `vendor/sparkle`. Увеличьте номер сборки нужной платформы. В отдельных каталогах подготовьте полные архивы. Команды для доверенных, проверенных предыдущих релизов:
+
+- Mac: `python3 updates/macos_release.py NEW/fn-macos-universal.zip TAG PREVIOUS.zip` (можно добавить более ранние ZIP). Проверяются подпись и восстановление каждого сгенерированного обновления.
+- Windows: `python3 updates/windows_release.py NEW/fn-windows-x64.zip PREVIOUS.zip windows-v3.6-alpha.7` (замените тег). Проверьте развёртывание компактного пакета на каждой поддерживаемой базе. При несовместимой базе опубликуйте для компактной ленты копию полной ленты.
+- Android: [инструкция по сборке и проверке](android/README.md).
+
+Ключи обновлений и приложений хранятся отдельно. Сначала опубликуйте архивы, дельты и суммы в GitHub Releases. Сверьте хеши, затем перенесите сгенерированные ленты `macos.xml`, `windows.xml`, `windows-small.xml` или `android.json` из каталогов релизов в `updates/` и опубликуйте в `main`. Не редактируйте подписанный XML вручную. В форках замените адреса и ключи собственными.
 
 ## Перед стабильным релизом
 

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Fn² · Windows</title><item><title>Fn² 3.6 · 25</title><enclosure sparkle:version="25" sparkle:shortVersionString="3.6" sparkle:os="windows-x64" sparkle:edSignature="Lx/JTzQgQSELScXTr/StfEH52kWRUhf359XJCIckfvCKBgbTiTLXfNYxgmd13kmSJ0Sph6w6FOvH485fPUcZAw==" url="https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-small.zip" length="5974114" type="application/zip" /></item></channel></rss>

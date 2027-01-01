@@ -1,0 +1,20 @@
+{
+  "build": 10,
+  "version": "0.6.0",
+  "tag": "android-v0.6.0-alpha.10",
+  "sha256": "197ab0ce6f9538ea3d9f2e24b8eebc066dad086a9bc547fcfb547a6186c33568",
+  "patches": {
+    "7": {
+      "size": 863182,
+      "sha256": "7fb250a9946c21eb2cf13eddf71eda81d89e868a4360db18f06d99266a106a26"
+    },
+    "8": {
+      "size": 38034,
+      "sha256": "15161b76d63485bfd54402a206a547f8825c2f3c1a84e0c883669778b2cba346"
+    },
+    "9": {
+      "size": 38031,
+      "sha256": "a525753a7c51420ff3f9566fa51f31f69268cd795fda80ac025d2d65bb17e7d9"
+    }
+  }
+}
