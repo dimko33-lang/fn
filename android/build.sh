@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${JAVA_HOME:?JDK 17}" "${TOOLS:?SDK build-tools 36}" "${JAR:?android.jar API 36}" "${LLVM:?NDK r28c prebuilt bin directory}" "${SIGN_KEY:?PKCS12 file}" "${SIGN_PASS:?password file}"
+: "${JAVA_HOME:?JDK 17}" "${TOOLS:?SDK build-tools 37}" "${JAR:?android.jar API 37}" "${LLVM:?NDK r28c prebuilt bin directory}" "${SIGN_KEY:?PKCS12 file}" "${SIGN_PASS:?password file}"
 export PATH="$JAVA_HOME/bin:$TOOLS:$PATH"
 TINY=${TINY:-$PWD/build/tiny}
 D=$(mktemp -d "$PWD/build/android-apk.XXXXXX")

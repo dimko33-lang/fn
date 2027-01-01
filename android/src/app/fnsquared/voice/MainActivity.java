@@ -51,7 +51,15 @@ public final class MainActivity extends Activity {
                     case android.app.ApplicationExitInfo.REASON_ANR:why="приложение не отвечало";break;
                     case android.app.ApplicationExitInfo.REASON_CRASH:why="сбой приложения";break;
                     case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE:why="сбой нативного кода";break;
-                    case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:why="не хватило памяти";break;
+                    case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:why="устройству не хватило памяти";break;
+                    // Android 17.0/17.1 use OTHER + a marker. API 37.2 has a dedicated reason.
+                    case android.app.ApplicationExitInfo.REASON_OTHER:
+                        String description=info.getDescription();
+                        if(description==null || !description.contains("MemoryLimiter:AnonSwap"))continue;
+                        why="Fn² превысила лимит памяти приложения";break;
+                    case 17: // REASON_MEMORY_LIMITER, not defined in the base API 37 SDK
+                        if(android.os.Build.VERSION.SDK_INT<37)continue;
+                        why="Fn² превысила лимит памяти приложения";break;
                     case android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE:why="превышен лимит ресурсов";break;
                     case android.app.ApplicationExitInfo.REASON_SIGNALED:why="остановка по сигналу "+info.getStatus();break;
                     default:continue;
