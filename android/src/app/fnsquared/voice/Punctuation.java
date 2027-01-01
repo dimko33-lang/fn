@@ -1,43 +1,41 @@
 package app.fnsquared.voice;
 
-/** Geometry and gesture state for the period key. No editor or text is retained. */
+/** Long-press period: slide to a symbol and lift. No editor or text is retained. */
 final class Punctuation {
-    static final String[] ROWS={"[]{}@#", "«»:;—…", "-/()?!"};
-    static final int COLS=6;
-    float left,top,width,height,cellW,cellH;
+    static final String[] ROWS={"&%+\"-:'@", ";/()#!,?"};
+    static final int COLS=8,COMMA=COLS+6;
+    float left,top,width,height,cellW,cellH,pad;
     private float anchorLeft,anchorRight,anchorTop,anchorBottom;
-    private boolean open,first,entered;
+    private boolean open;
     int selected=-1;
     boolean visible(){return open;}
     void show(int viewWidth,float d,int x,int y,int w,int h){
-        width=Math.min(viewWidth-12*d,COLS*50*d);
-        height=Math.min(y-12*d,ROWS.length*48*d);
-        if(width<=0 || height<=0)return;
-        cellW=width/COLS;cellH=height/ROWS.length;
-        // Put ? above the period whenever there is room on both sides.
-        left=Math.max(6*d,Math.min(x+w/2f-4.5f*cellW,viewWidth-width-6*d));
-        top=y-height-6*d;
-        anchorLeft=x-6*d;anchorRight=x+w+6*d;anchorTop=y-6*d;anchorBottom=y+h+6*d;
-        open=first=true;entered=false;selected=-1;
+        close();
+        pad=Math.min(13*d,viewWidth*.032f);
+        cellW=Math.min(46.5f*d,(viewWidth-2*pad-4*d)/COLS);
+        cellH=Math.min(46.5f*d,(y-2*pad-4*d)/ROWS.length);
+        if(cellW<=0 || cellH<=0)return;
+        width=COLS*cellW;height=ROWS.length*cellH;
+        float edge=pad+2*d;
+        // Column seven directly above the period, with ? to its right.
+        left=Math.max(edge,Math.min(x+w/2f-6.5f*cellW-2*d,viewWidth-width-edge));
+        top=y-height-pad-2*d;
+        anchorLeft=x-3*d;anchorRight=x+w+3*d;anchorTop=y;anchorBottom=y+h+2*d;
+        open=true;selected=COMMA;
     }
     void close(){open=false;selected=-1;}
     void move(float x,float y){
         selected=-1;
-        if(!open || x<left || x>=left+width || y<top || y>=top+height)return;
-        int col=Math.min(COLS-1,(int)((x-left)/cellW));
-        int row=Math.min(ROWS.length-1,(int)((y-top)/cellH));
-        selected=row*COLS+col;entered=true;
-    }
-    void down(float x,float y){
-        first=false;move(x,y);
-        if(selected<0)close();
+        if(!open)return;
+        // The finger may start anywhere on the key, particularly on a tablet.
+        if(y>=anchorTop && y<anchorBottom && x>=anchorLeft && x<anchorRight){selected=COMMA;return;}
+        if(x<left-pad || x>=left+width+pad || y<top-pad || y>=anchorTop)return;
+        int col=Math.max(0,Math.min(COLS-1,(int)((x-left)/cellW)));
+        int row=y<top+cellH?0:1;
+        selected=row*COLS+col;
     }
     int release(float x,float y){
-        if(!open)return -1;
         move(x,y);
-        if(first && !entered && x>=anchorLeft && x<anchorRight && y>=anchorTop && y<anchorBottom){
-            first=false;return -1; // lift at the anchor: wait for a separate tap
-        }
         int code=selected<0?-1:ROWS[selected/COLS].charAt(selected%COLS);
         close();return code;
     }

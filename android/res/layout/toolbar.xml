@@ -1,5 +1,5 @@
 <app.fnsquared.voice.Toolbar xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="48dp"
+    android:id="@+id/toolbar" android:layout_width="match_parent" android:layout_height="48dp"
     android:orientation="horizontal" android:gravity="center_vertical" android:layoutDirection="ltr">
     <Button android:id="@+id/giga" style="@style/ModelKey" android:text="Giga" />
     <Button android:id="@+id/tiny" style="@style/ModelKey" android:text="Tiny" />

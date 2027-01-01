@@ -28,9 +28,9 @@ public final class KeySurface extends KeyboardView {
         if(code=='.'){
             marks.show(getWidth(),d,k.x,k.y,k.width,k.height);
             if(!marks.visible())return false;
-            captureMarks=true;invalidate();
+            captureMarks=true;dimToolbar(true);invalidate();
             performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-            announceForAccessibility("Знаки препинания. Проведите к знаку или коснитесь его.");
+            announceForAccessibility("Запятая. Проведите пальцем к другому знаку и отпустите.");
             return true; // KeyboardView suppresses the original period
         }
         if(code=='е'||code=='ь'){
@@ -38,41 +38,48 @@ public final class KeySurface extends KeyboardView {
         }
         return false;
     }
+    private void dimToolbar(boolean dim){
+        if(getParent() instanceof android.view.ViewGroup){
+            android.view.View bar=((android.view.ViewGroup)getParent()).findViewById(R.id.toolbar);
+            if(bar!=null)bar.setAlpha(dim?.45f:1f);
+        }
+    }
     boolean dismissMarks(){
         if(!marks.visible())return false;
-        marks.close();invalidate();return true;
+        marks.close();dimToolbar(false);invalidate();return true;
     }
     @Override public void closing(){dismissMarks();super.closing();}
     @Override public boolean onTouchEvent(MotionEvent event){
         int action=event.getActionMasked();
-        if(action==MotionEvent.ACTION_DOWN)captureMarks=marks.visible();
+        if(action==MotionEvent.ACTION_DOWN){dismissMarks();captureMarks=false;}
         if(!captureMarks)return super.onTouchEvent(event);
-        // Consume the entire gesture, including an outside tap over Enter or Delete.
+        // Never pass this slide through to the underlying keys.
         float x=event.getX(),y=event.getY();
-        if(event.getPointerCount()!=1 || action==MotionEvent.ACTION_CANCEL)marks.close();
-        else if(action==MotionEvent.ACTION_DOWN)marks.down(x,y);
+        if(event.getPointerCount()!=1 || action==MotionEvent.ACTION_CANCEL)dismissMarks();
         else if(action==MotionEvent.ACTION_MOVE)marks.move(x,y);
         else if(action==MotionEvent.ACTION_UP){
-            int code=marks.release(x,y);
+            int code=marks.release(x,y);dimToolbar(false);
             if(code>=0)typing.onKey(code,null);
         }
         if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL)captureMarks=false;
         invalidate();return true;
     }
     private void drawMarks(Canvas canvas){
-        ink.setStyle(Paint.Style.FILL);canvas.drawColor(0x39000000);
-        float radius=13*d;
-        rect.set(marks.left-4*d,marks.top-4*d,marks.left+marks.width+4*d,marks.top+marks.height+4*d);
-        ink.setColor(0xff535660);canvas.drawRoundRect(rect,radius,radius,ink);
-        ink.setTextSize(Math.min(23*d,Math.min(marks.cellW,marks.cellH)*.6f));
+        ink.setStyle(Paint.Style.FILL);canvas.drawColor(0x8c202024);
+        float radius=Math.min(32*d,marks.cellH*.7f);
+        rect.set(marks.left-marks.pad,marks.top-marks.pad,marks.left+marks.width+marks.pad,marks.top+marks.height+marks.pad);
+        ink.setColor(0xff45454b);canvas.drawRoundRect(rect,radius,radius,ink);
+        ink.setTextSize(Math.min(24*d,Math.min(marks.cellW,marks.cellH)*.64f));
         float baseline=-(ink.ascent()+ink.descent())/2;
         for(int row=0;row<Punctuation.ROWS.length;row++)for(int col=0;col<Punctuation.COLS;col++){
-            float x=marks.left+col*marks.cellW,y=marks.top+row*marks.cellH;
+            float x=marks.left+(col+.5f)*marks.cellW,y=marks.top+(row+.5f)*marks.cellH;
             boolean active=marks.selected==row*Punctuation.COLS+col;
-            rect.set(x+1.5f*d,y+1.5f*d,x+marks.cellW-1.5f*d,y+marks.cellH-1.5f*d);
-            ink.setColor(active?0xffb5caff:0xff383a43);canvas.drawRoundRect(rect,9*d,9*d,ink);
-            ink.setColor(active?0xff102245:0xfff0eff4);
-            canvas.drawText(Punctuation.ROWS[row],col,col+1,rect.centerX(),rect.centerY()+baseline,ink);
+            if(active){
+                ink.setColor(0xffa8c7fa);
+                canvas.drawCircle(x,y,Math.min(marks.cellW,marks.cellH)/2,ink);
+            }
+            ink.setColor(active?0xff102c55:0xffe6e5eb);
+            canvas.drawText(Punctuation.ROWS[row],col,col+1,x,y+baseline,ink);
         }
     }
     @Override public void invalidateKey(int index){invalidate();}
