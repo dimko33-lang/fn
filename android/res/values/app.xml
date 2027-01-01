@@ -11,6 +11,9 @@
         <item name="android:navigationBarColor">#10151F</item>
     </style>
     <string name="chat_hint">Поговорить с Никитой в Telegram</string>
+    <string name="gain_hint">Усилить тихую речь</string>
+    <string name="gain_off_hint">Выключить усиление речи</string>
+    <string name="settings_hint">Настройки Fn²</string>
     <string name="update_hint">Проверить обновления Fn²</string>
     <style name="ToolbarIcon" parent="@android:style/Widget.Material.ImageButton">
         <item name="android:layout_width">48dp</item>

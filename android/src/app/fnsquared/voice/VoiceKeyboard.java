@@ -25,6 +25,7 @@ public final class VoiceKeyboard extends InputMethodService {
     private boolean giga,switching,destroyed;
     @Override public void onCreate(){
         super.onCreate();giga=getSharedPreferences("mode",0).getBoolean("giga",false);
+        getSharedPreferences("mode",0).registerOnSharedPreferenceChangeListener(gainListener);
     }
     private void style(Button key,boolean active,String label){
         GradientDrawable cap=new GradientDrawable();cap.setCornerRadius(dp(18));
@@ -34,11 +35,29 @@ public final class VoiceKeyboard extends InputMethodService {
         key.setText(active && (switching || warming)?"…":label);
         key.setEnabled(!switching && !warming && run==null);
     }
-    private ImageButton chatKey,updatesKey;
+    private ImageButton chatKey,updatesKey,gainKey,settingsKey;
+    private volatile boolean boosted;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener gainListener=
+        (prefs,key)->{if(MicInput.KEY.equals(key))refreshGain();};
+    private void refreshGain(){
+        boosted=getSharedPreferences("mode",0).getBoolean(MicInput.KEY,false);
+        if(gainKey==null || destroyed)return;
+        gainKey.setSelected(boosted);
+        GradientDrawable disk=new GradientDrawable();disk.setShape(GradientDrawable.OVAL);
+        disk.setColor(boosted?0xffb5caff:0x00000000);
+        gainKey.setBackground(new InsetDrawable(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),disk,null),dp(6)));
+        gainKey.setImageTintList(ColorStateList.valueOf(boosted?0xff102245:0xffe6e5eb));
+        String hint=getString(boosted?R.string.gain_off_hint:R.string.gain_hint);
+        gainKey.setContentDescription(hint);gainKey.setTooltipText(hint);
+    }
+    private void settings(){
+        if(dismissMarks() || run!=null || switching || destroyed || !isInputViewShown())return;
+        startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    }
     private void modelsUI(){
         style(gigaKey,giga,"Giga");style(tinyKey,!giga,"Tiny");
         boolean ready=run==null && !switching && !destroyed;
-        for(ImageButton key:new ImageButton[]{chatKey,updatesKey}){key.setEnabled(ready);key.setAlpha(ready?1f:0.4f);}
+        for(ImageButton key:new ImageButton[]{chatKey,updatesKey,settingsKey}){key.setEnabled(ready);key.setAlpha(ready?1f:0.4f);}
     }
     private boolean dismissMarks(){return typing!=null && typing.view.dismissMarks();}
     @Override public boolean onKeyDown(int code,KeyEvent e){
@@ -148,6 +167,11 @@ public final class VoiceKeyboard extends InputMethodService {
         chatKey.setOnClickListener(v->openLink(false));
         updatesKey=box.findViewById(R.id.updates);
         updatesKey.setOnClickListener(v->openLink(true));
+        settingsKey=box.findViewById(R.id.settings);settingsKey.setOnClickListener(v->settings());
+        gainKey=box.findViewById(R.id.gain);refreshGain();
+        gainKey.setOnClickListener(v->{
+            if(!dismissMarks() && !destroyed)getSharedPreferences("mode",0).edit().putBoolean(MicInput.KEY,!boosted).apply();
+        });
         KeySurface keys=(KeySurface)getLayoutInflater().inflate(R.layout.keys,box,false);
         typing=new Typing(this,keys,getMaxWidth()-2*edge);
         box.addView(keys,new LinearLayout.LayoutParams(-1,keys.getKeyboard().getHeight()));
@@ -163,7 +187,7 @@ public final class VoiceKeyboard extends InputMethodService {
     @Override public void onFinishInputView(boolean finishing){cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
     @Override public void onFinishInput(){dismissMarks();cancel();super.onFinishInput();}
     @Override public void onWindowHidden(){dismissMarks();cancel();super.onWindowHidden();}
-    @Override public void onDestroy(){destroyed=true;cancel();worker.execute(this::releaseModel);worker.shutdown();super.onDestroy();}
+    @Override public void onDestroy(){destroyed=true;getSharedPreferences("mode",0).unregisterOnSharedPreferenceChangeListener(gainListener);cancel();worker.execute(this::releaseModel);worker.shutdown();super.onDestroy();}
     private void idle(){
         if(mic==null)return;
         mic.setKeepScreenOn(false);modelsUI();
@@ -256,9 +280,14 @@ public final class VoiceKeyboard extends InputMethodService {
                 else if(run==r){cancel();idle();}
             });
             error="Ошибка распознавания · попробуйте другую модель";
+            MicInput input=null;
             short[] samples=new short[1600];long deadline=SystemClock.elapsedRealtime()+180000;
             while(!r.cancel&&!r.stop&&SystemClock.elapsedRealtime()<deadline){
                 int n=audio.read(samples,0,samples.length);if(n<=0)throw new IOException();
+                if(boosted){
+                    if(input==null)input=new MicInput();
+                    input.apply(samples,n);
+                }else input=null;
                 String text=engine.feed(samples,n);if(text!=null)ui.post(()->deliver(r,text,false));
             }
             audio.stop();if(!r.cancel){String text=engine.feed(null,0);ui.post(()->deliver(r,text,true));}

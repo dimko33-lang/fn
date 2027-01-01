@@ -7,9 +7,9 @@ root=Path(__file__).resolve().parents[1]
 a='{http://schemas.android.com/apk/res/android}'
 bar=ET.parse(root/'res/layout/toolbar.xml').getroot()
 assert bar.tag=='app.fnsquared.voice.Toolbar'
-assert [b.get(a+'id') for b in bar]==['@+id/giga','@+id/tiny','@+id/chat','@+id/updates',None,'@+id/mic']
-assert bar[4].tag=='Space' and bar[4].get(a+'layout_weight')=='1'
-for b,icon in zip(bar[2:4],('chat','refresh')):
+assert [b.get(a+'id') for b in bar]==['@+id/giga','@+id/tiny','@+id/chat','@+id/updates','@+id/gain','@+id/settings',None,'@+id/mic']
+assert bar[6].tag=='Space' and bar[6].get(a+'layout_weight')=='1'
+for b,icon in zip(bar[2:6],('chat','refresh','gain','settings')):
     assert b.tag=='ImageButton' and b.get(a+'src')=='@drawable/'+icon
     assert b.get(a+'tooltipText') and b.get(a+'tooltipText')==b.get(a+'contentDescription')
     assert b.get(a+'text') is None
@@ -18,10 +18,12 @@ for b,icon in zip(bar[2:4],('chat','refresh')):
 assert bar[-1].get(a+'layout_width')=='48dp'
 assert [b.get(a+'text') for b in bar[:2]]==['Giga','Tiny']
 for width in (220,240,280,300,314,354,405,580,780):
-    icon=min(48,(width-48)//4)
-    key=min(66,(width-48-2*icon)//2)
-    assert min(key,icon)>=42 and 2*key+2*icon+48<=width
-    if width>=276:assert (key,icon)==(66,48)
+    room=width-48
+    icon=min(48,room//6,max(room//7,(room-96)//4))
+    key=min(66,(room-4*icon)//2)
+    assert icon>=24 and key>=38 and 2*key+4*icon+48<=width
+    if width>=314:assert min(key,icon)>=42
+    if width>=372:assert (key,icon)==(66,48)
 
 def dim(path,name):
     node=ET.parse(root/'res'/path).find(f"dimen[@name='{name}']")

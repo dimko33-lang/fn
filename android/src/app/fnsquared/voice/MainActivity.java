@@ -10,6 +10,10 @@ import static android.Manifest.permission.RECORD_AUDIO;
 
 public final class MainActivity extends Activity {
     private Button mic,enable;
+    private Switch gain;
+    private final SharedPreferences.OnSharedPreferenceChangeListener gainListener=(prefs,key)->{
+        if(MicInput.KEY.equals(key))gain.setChecked(prefs.getBoolean(key,false));
+    };
     private InputMethodManager manager;
     private LinearLayout box;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -24,7 +28,16 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(box);setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
-        label("Fn²   /   Клавиатура и голос",25,0xff97f0ce);
+        label("Fn²   /   Настройки",25,0xff97f0ce);
+        SharedPreferences prefs=getSharedPreferences("mode",0);
+        gain=new Switch(this);gain.setText(R.string.gain_hint);gain.setTextSize(18);gain.setMinHeight(dp(54));
+        gain.setChecked(prefs.getBoolean(MicInput.KEY,false));
+        gain.setOnCheckedChangeListener((button,enabled)->{
+            if(enabled!=prefs.getBoolean(MicInput.KEY,false))prefs.edit().putBoolean(MicInput.KEY,enabled).apply();
+        });
+        box.addView(gain);
+        label("Волна с плюсом на клавиатуре включает то же усиление до +12 дБ. Голубой фон — включено. Усиливается и голос, и окружающий звук.",16,0xffc7cfdf);
+        label("Клавиатура и голос",20,0xff97f0ce);
         label("Печатайте на русском и английском или нажмите на микрофон справа вверху для диктовки на русском. Цифры — над буквами, кавычки — на ?123. На обеих страницах знаков кнопка слева в третьем ряду меняет страницу, 1234 открывает цифровой блок. Удерживайте запятую для «ёлочек», тире и эмодзи. Удержите точку и отпустите для запятой или проведите пальцем к нужному знаку. Удерживайте е для ё, ь для ъ. Звук обрабатывается на устройстве, без интернета и записи в файл.",17,0xffe6edf7);
         mic=button("",v->{if(checkSelfPermission(RECORD_AUDIO)!=0)requestPermissions(new String[]{RECORD_AUDIO},1);});
         enable=button("",v->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
@@ -76,6 +89,15 @@ public final class MainActivity extends Activity {
         boolean enabled=false;
         for(android.view.inputmethod.InputMethodInfo info:manager.getEnabledInputMethodList()) if(getPackageName().equals(info.getPackageName())) enabled=true;
         enable.setText(enabled?"✓   Fn² включена · настройки":"2   Включить Fn² в списке клавиатур");
+    }
+    @Override protected void onStart(){
+        super.onStart();SharedPreferences prefs=getSharedPreferences("mode",0);
+        prefs.registerOnSharedPreferenceChangeListener(gainListener);
+        gain.setChecked(prefs.getBoolean(MicInput.KEY,false));
+    }
+    @Override protected void onStop(){
+        getSharedPreferences("mode",0).unregisterOnSharedPreferenceChangeListener(gainListener);
+        super.onStop();
     }
     @Override public void onResume(){super.onResume();refresh();}
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] result){super.onRequestPermissionsResult(code,p,result);refresh();}
