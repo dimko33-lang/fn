@@ -1,36 +1,40 @@
 {
-  "build": 14,
-  "version": "0.8.0",
-  "tag": "android-v0.8.0-alpha.14",
-  "sha256": "155ba8dc0bbdcecd3ccd20f65b1c4311c92e40b70f4231002be580443173790c",
+  "build": 15,
+  "version": "0.8.1",
+  "tag": "android-v0.8.1-alpha.15",
+  "sha256": "191f95c471221c19213cc63b95f9856129b25e1fa66bfef4ad883eccc3f0e513",
   "patches": {
+    "14": {
+      "size": 42198,
+      "sha256": "dcb6d92889f8832aa84e45675abff77b485094752eed1afee145cb6ae922ce33"
+    },
     "13": {
-      "size": 43460,
-      "sha256": "acdac686ffac636f394e3b46ff979e3b31c00e2917aac1d5ef7b36d5c93b61aa"
+      "size": 43449,
+      "sha256": "9166b486fc55677abefffc0ddfcd8115e4d21b460d26427991235f80fc2f0a8b"
     },
     "12": {
-      "size": 43460,
-      "sha256": "5ac7ba3a78d35bf28e61f3e306f05f10aca273b94e5148eeca6f130d15533190"
+      "size": 43450,
+      "sha256": "4b896e70fe4e25e3ca2175e36263622b971191dc9b6e270a8c9853975cf2d0ed"
     },
     "11": {
-      "size": 43460,
-      "sha256": "2b4cb79524bd861d9324396cc8f1ef3f429482bb641e2c78f5d60995fd784120"
+      "size": 43450,
+      "sha256": "7150ce461178491fd34acd737eb91a472d1c9c7a3994ba030e1a2f75a6ab3c7c"
     },
     "10": {
-      "size": 43459,
-      "sha256": "f63d1f231ae09083d1d69507b8936b1d03cbfdd5af656d4460fc2ee2f2aad4f0"
+      "size": 43450,
+      "sha256": "e531d35b706c83b65c82fe7cfb0f393e02991d9caa7f03c97063737a176dd022"
     },
     "9": {
-      "size": 43461,
-      "sha256": "e64b16058216ee3938c101d6a4f960ab5e2e838b961129b60403b37e630f1a74"
+      "size": 43450,
+      "sha256": "bf8e9f0bb5691611dc58db3446983a63bab83562b4237e8145864db7c6702501"
     },
     "8": {
-      "size": 43461,
-      "sha256": "7648e898e2dc41bd6d67b075f930bae9011278472af4d8ad92b554d8120887e2"
+      "size": 43452,
+      "sha256": "a359db347e1440004c9ea2b03136c0e39ef08f1dbf1c4cecf6c44b9096a35671"
     },
     "7": {
-      "size": 868728,
-      "sha256": "8684a44a0b35f5d669e8b20bd37dd4233858de47938411839b76527ff2e4ba1b"
+      "size": 868723,
+      "sha256": "ddac38310b0bb74c2076e3e49d9f1d4156ba9a5717e59544a501eab799dd68e7"
     }
   }
 }
