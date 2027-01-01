@@ -128,25 +128,57 @@ import Carbon.HIToolbox
     private var stream:WordStream?
     private var telegram:Bool { identifier=="com.tdesktop.Telegram" || identifier=="ru.keepcoder.Telegram" }
     // Permission to keep a local draft only. Never use this weaker check to type.
-    var telegramDraftAllowed:Bool {
-        guard telegram, !originalApp.isTerminated, !IsSecureEventInputEnabled(), AXIsProcessTrusted(),
+    var localDraftAllowed:Bool {
+        guard telegram || terminal, !originalApp.isTerminated, !IsSecureEventInputEnabled(), AXIsProcessTrusted(),
               NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
               let w=Self.element(app,kAXFocusedWindowAttribute), CFEqual(w,window),
               Self.value(field,kAXSubroleAttribute) as? String != "AXSecureTextField" else {return false}
+        if terminal {return matches()}
         if let f=Self.element(app,kAXFocusedUIElementAttribute), Self.value(f,kAXSubroleAttribute) as? String == "AXSecureTextField" {return false}
         return true
+    }
+    private var sent=""
+    private var initialRange=NSRange()
+    private var canResume=false
+    private static func difference(_ old:[UInt32],_ new:[UInt32])->String? {
+        for (i,label) in ["Клавиша","Левая кнопка мыши","Правая кнопка мыши","Средняя кнопка мыши"].enumerated() where old[i] != new[i] {return label}
+        return nil
+    }
+    private static func modifier()->String? {
+        let flags=CGEventSource.flagsState(.combinedSessionState)
+        for (flag,name) in [(CGEventFlags.maskShift,"Shift"),(.maskCommand,"⌘"),(.maskAlternate,"⌥"),(.maskControl,"Control")] where flags.contains(flag) {return name}
+        return nil
+    }
+    private static func unchanged(_ original:NSString,_ range:NSRange,_ sent:String,_ current:NSString,_ caret:CFRange)->Bool {
+        let wanted=sent.isEmpty ? original as String : original.replacingCharacters(in:range,with:sent)
+        return caret.location==range.location+sent.utf16.count && caret.length==(sent.isEmpty ? range.length : 0) && wanted.utf16.elementsEqual((current as String).utf16)
+    }
+    // Reconcile only an exact Telegram prefix, never a Terminal screen or a guessed overlap.
+    private static func remainder(_ text:String,after sent:String)->String? {
+        let line=singleLine(text).split(whereSeparator:{$0.isWhitespace}).joined(separator:" ")
+        guard !sent.isEmpty,line.utf16.starts(with:sent.utf16) else {return nil}
+        return (line as NSString).substring(from:sent.utf16.count)
+    }
+    func finishDraft(_ text:String)->Bool {
+        let counts=Self.inputCounts()
+        guard telegram,canResume,let suffix=Self.remainder(text,after:sent),
+              let expected,let current=snapshot(),let caret=selection(),
+              Self.unchanged(expected,initialRange,sent,current,caret),Self.modifier()==nil,
+              counts==Self.inputCounts(),matches() else {return false}
+        activity=counts
+        return suffix.isEmpty || (readyToType() && typeAddition(suffix))
     }
     private(set) var waitingForTelegram=false
     private(set) var interruption="Ввод остановлен"
     // Retry only before posting any events. Never retarget another chat/control.
     private func readyToType() -> Bool {
         guard matches(), let current=selection() else {
-            guard telegram else {return false}
+            guard telegram else {interruption="Terminal: не подтверждены поле, курсор или сеанс";return false}
             interruption="Сменилось приложение или включён защищённый ввод"
             guard !originalApp.isTerminated, AXIsProcessTrusted(), !IsSecureEventInputEnabled(),
                   NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
                   Self.value(field,kAXSubroleAttribute) as? String != "AXSecureTextField" else {return false}
-            guard activity==Self.inputCounts() else {interruption="Нажатие клавиши или мыши";return false}
+            if let reason=Self.difference(activity,Self.inputCounts()) {interruption=reason;return false}
             if let w=Self.element(app,kAXFocusedWindowAttribute), !CFEqual(w,window) {interruption="Сменилось окно Telegram";return false}
             if let f=Self.focused(app,window,identifier), !CFEqual(f,window), !CFEqual(f,field) {
                 if Self.value(f,kAXSubroleAttribute) as? String == "AXSecureTextField" {return false}
@@ -155,12 +187,14 @@ import Carbon.HIToolbox
                 }
             }
             interruption="Telegram не подтвердил поле ввода"
-            waitingForTelegram=true;return false
+            canResume=true;waitingForTelegram=true;return false
         }
         guard Self.canType(current,replacing:replacement) else {interruption="Изменилось выделение";return false}
-        guard activity==Self.inputCounts(),
-              CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift,.maskCommand,.maskAlternate,.maskControl]).isEmpty else {
-            interruption="Обнаружено нажатие клавиши или мыши";return false
+        if let reason=Self.difference(activity,Self.inputCounts()) {
+            interruption=reason;canResume=true;return false
+        }
+        if let name=Self.modifier() {
+            interruption="Удерживается "+name;canResume=true;waitingForTelegram=true;return false
         }
         return true
     }
@@ -175,7 +209,11 @@ import Carbon.HIToolbox
                   [kAXTextAreaRole,kAXTextFieldRole].contains(role),let range=selection() else {return false}
             replacement = !terminal && range.length>0 ? range : nil
             guard Self.canType(range,replacing:replacement) else {return false}
-            activity=Self.inputCounts();stream=WordStream();return true
+            activity=Self.inputCounts()
+            if telegram,let start=snapshot(),range.location>=0,range.location<=start.length,range.length<=start.length-range.location {
+                expected=start;initialRange=NSRange(location:range.location,length:range.length)
+            }
+            stream=WordStream();return true
         }
         guard !plainTerminal, let role=Self.value(field,kAXRoleAttribute) as? String,
               [kAXTextAreaRole,kAXTextFieldRole].contains(role) else {return false}
@@ -188,7 +226,7 @@ import Carbon.HIToolbox
     }
     var debounceTail:Bool {stream != nil && UserDefaults.standard.bool(forKey:"useTiny")}
     func direct(_ text:String, final:Bool=false, flush:Bool=false) -> Bool {
-        waitingForTelegram=false;interruption="Ввод остановлен"
+        waitingForTelegram=false;canResume=false;interruption="Ввод остановлен"
         if var candidate=stream {
             let hold=debounceTail && !flush
             guard let addition=candidate.next(Self.singleLine(text),final:final,holdTail:hold) else {return false}
@@ -198,15 +236,7 @@ import Carbon.HIToolbox
             // The first normal keystroke replaces the selection in Telegram.
             // No Delete key and no change on silence or an empty hypothesis.
             replacement=nil
-            for scalar in addition.unicodeScalars {
-                guard activity==Self.inputCounts(),!IsSecureEventInputEnabled(),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
-                      let down=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true),let up=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:false) else {interruption="Прерван набор символов";return false}
-                let units=Array(String(scalar).utf16)
-                for event in [down,up] {
-                    event.flags=[];event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units);event.postToPid(pid)
-                }
-            }
-            return true
+            return typeAddition(addition)
         }
         guard let old=expected,let now=snapshot(),now.isEqual(to:old as String),let caret=selection(),caret.location==anchor+written,caret.length==0 else {return false}
         let range=NSRange(location:anchor,length:written)
@@ -225,6 +255,19 @@ import Carbon.HIToolbox
         written=text.utf16.count; expected=next
         guard let after=snapshot(),after.isEqual(to:next as String),let end=selection() else {return false}
         return end.length==0 && end.location==anchor+written
+    }
+    private func typeAddition(_ addition:String)->Bool {
+        for scalar in addition.unicodeScalars {
+            if let reason=Self.difference(activity,Self.inputCounts()) {interruption=reason;canResume=true;return false}
+            guard !IsSecureEventInputEnabled(),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
+                  let down=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true),let up=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:false) else {interruption="Прерван набор символов";return false}
+            let units=Array(String(scalar).utf16)
+            for event in [down,up] {
+                event.flags=[];event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units);event.postToPid(pid)
+            }
+            if telegram {sent.unicodeScalars.append(scalar)}
+        }
+        return true
     }
     var allowsSubmit: Bool { !plainTerminal }
     func pasteText(_ text:String) -> String {
@@ -342,6 +385,15 @@ import Carbon.HIToolbox
         return true
     }
     static func check() {
+        precondition(remainder("Привет 🙂\nмир",after:"Привет 🙂")==" мир")
+        precondition(remainder("готово",after:"готово")=="")
+        precondition(remainder("новый текст",after:"старый")==nil)
+        precondition(remainder("начало",after:"")==nil)
+        let initial=NSRange(location:2,length:1),cursor=CFRange(location:5,length:0)
+        precondition(unchanged("🙂x!",initial,"три","🙂три!",cursor))
+        precondition(!unchanged("🙂x!",initial,"три","🙂три?",cursor))
+        precondition(!unchanged("🙂x!",initial,"три","🙂три!",CFRange(location:4,length:0)))
+        precondition(difference([0,0,0,0],[0,1,0,0])=="Левая кнопка мыши")
         let selected=CFRange(location:7,length:12),caret=CFRange(location:7,length:0)
         // A failed focus check must not consume unsent Telegram words.
         var committed=WordStream()

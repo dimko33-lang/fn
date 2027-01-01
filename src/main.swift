@@ -210,6 +210,14 @@ struct FnGesture {
     var target: pid_t?
     private var lease: PasteLease?
     private var lastText = ""
+    private var savedDraft = ""
+    private let draftItem=NSMenuItem(title:"Скопировать последний прерванный ввод",action:#selector(copyDraft),keyEquivalent:"")
+    @objc private func copyDraft() {
+        guard !savedDraft.isEmpty,!IsSecureEventInputEnabled() else {return}
+        let board=NSPasteboard.general
+        board.clearContents();board.setString(savedDraft,forType:.string)
+        show("Полный черновик скопирован")
+    }
     private var hud: DictationPanel?
     private var clipboardAtStop = -1
     private func hidePanel() {
@@ -250,7 +258,7 @@ struct FnGesture {
     private var telegramDeadline:TimeInterval?
     private func keepDraftOrStop() {
         directFailed=true
-        guard destination?.telegramDraftAllowed==true else {stop(returnToOrigin:false,reason:destination?.interruption ?? "Потеря поля ввода");return}
+        guard destination?.localDraftAllowed==true else {stop(returnToOrigin:false,reason:destination?.interruption ?? "Потеря поля ввода");return}
         let reason=destination?.interruption ?? "Ввод приостановлен"
         show(reason+" · запись продолжается · итог в меню", "🔴 Fn² · черновик")
     }
@@ -357,6 +365,8 @@ struct FnGesture {
         let copy = NSMenuItem(title:"Скопировать последнюю диктовку",action:#selector(copyLast),keyEquivalent:"")
         copy.target = self
         menu.insertItem(copy, at:2)
+        draftItem.isHidden=savedDraft.isEmpty;draftItem.target=self
+        menu.insertItem(draftItem,at:3)
         icon.menu = menu
     }
     func applicationDidFinishLaunching(_ note:Notification) {
@@ -512,11 +522,22 @@ struct FnGesture {
                     self.directActive=false
                     defer {self.destination=nil}
                     let final=(try? result.get()) ?? ""
-                    self.lastText=final.isEmpty ? recovered : final
+                    let full=final.isEmpty ? recovered : final
+                    guard !full.isEmpty else {self.show("Речь не распознана", "Fn !");return}
+                    self.lastText=full
                     guard !bad, !self.directFailed, !final.isEmpty, self.destination?.direct(final,final:true)==true else {
                         let reason=self.destination?.interruption ?? "Ввод остановлен"
-                        if !self.lastText.isEmpty && !self.lastStop.title.contains(reason) {self.lastStop.title += " · "+reason}
-                        self.show(self.lastText.isEmpty ? "Речь не распознана" : reason+" · проверьте текст · копия в меню", "Fn !");return
+                        if !self.lastStop.title.contains(reason) {self.lastStop.title += " · "+reason}
+                        self.savedDraft=full;self.draftItem.isHidden=false
+                        if returnToOrigin, !bad, !final.isEmpty, self.destination?.finishDraft(final)==true {
+                            self.lastStop.title += " · продолжен ввод без Enter"
+                            self.show("Ввод продолжен · без Enter");return
+                        }
+                        if returnToOrigin, self.destination?.localDraftAllowed==true {
+                            self.recover(full,reason+" · полный черновик")
+                        } else {self.show(reason+" · полный черновик в меню Fn²")}
+                        self.icon.button?.title="Fn² · черновик"
+                        return
                     }
                     if self.destination?.needsReview==true {self.show("Есть уточнения · итог в меню Fn²", "Fn !")}
                     else {self.show("Введено · без Enter")};return

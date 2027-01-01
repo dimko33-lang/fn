@@ -38,10 +38,13 @@ struct MicSignal {
 struct DeckLevel {
     static let count=40
     private var level=0.0, marker=0.0, holdUntil=0.0, last=0.0
+    private var limitUntil=0.0
+    var atLimit:Bool {last<limitUntil}
     var bars:Int {Int(level.rounded(.up))}
     var peak:Int {Int(marker.rounded(.up))}
     mutating func advance(_ sample:Int,now:Double) {
         let dt=max(0,now-last);last=now
+        if sample>=32767 {limitUntil=now+1}
         let input=min(40,max(0,40+MicSignal.db(sample)/1.5))
         level=max(input,level-36*dt)
         if input>=marker {marker=input;holdUntil=now+0.48}
@@ -50,9 +53,10 @@ struct DeckLevel {
 }
 
 @MainActor private final class DeckView:NSView {
-    private var bars=0,peak=0
+    private var bars=0,peak=0,limit=false
     func update(_ value:DeckLevel){
-        guard bars != value.bars || peak != value.peak else {return}
+        guard bars != value.bars || peak != value.peak || limit != value.atLimit else {return}
+        limit=value.atLimit
         bars=value.bars;peak=value.peak;needsDisplay=true
     }
     private static let colors:[NSColor]=[
@@ -65,27 +69,32 @@ struct DeckLevel {
         let plate=NSBezierPath(roundedRect:bounds.insetBy(dx:0.5,dy:0.5),xRadius:9,yRadius:9)
         NSGradient(starting:NSColor(white:0.17,alpha:0.98),ending:NSColor(white:0.046,alpha:0.98))?.draw(in:plate,angle:-90)
         NSColor(white:0.52,alpha:0.65).setStroke();plate.stroke()
-        let dot=NSBezierPath(ovalIn:NSRect(x:9,y:7,width:6,height:6))
+        let dot=NSBezierPath(ovalIn:NSRect(x:8,y:8,width:7,height:7))
         NSGraphicsContext.saveGraphicsState()
         let glow=NSShadow();glow.shadowOffset = .zero;glow.shadowBlurRadius=4;glow.shadowColor=NSColor.systemRed;glow.set()
         NSColor.systemRed.setFill();dot.fill();NSGraphicsContext.restoreGraphicsState()
         NSColor(white:0.025,alpha:1).setFill()
-        NSBezierPath(roundedRect:NSRect(x:21,y:4,width:211,height:12),xRadius:3,yRadius:3).fill()
+        NSBezierPath(roundedRect:NSRect(x:19,y:4,width:248,height:15),xRadius:3,yRadius:3).fill()
         for i in 0..<DeckLevel.count {
-            let color=Self.colors[i<24 ? 0 : i<34 ? 1 : i<38 ? 2 : 3]
-            let cell=NSRect(x:CGFloat(25+i*5+i/10),y:6,width:4,height:8)
+            let color=Self.colors[i<24 ? 0 : i<34 ? 1 : i<36 ? 2 : 3]
+            let cell=NSRect(x:CGFloat(22+i*6+i/10),y:6,width:5,height:11)
             let lit=i<bars || i+1==peak
             color.withAlphaComponent(lit ? 1 : 0.13).setFill();cell.fill()
             if lit {
                 NSColor.white.withAlphaComponent(i+1==peak ? 0.74 : 0.3).setFill()
-                NSRect(x:cell.minX,y:cell.maxY-2,width:4,height:2).fill()
+                NSRect(x:cell.minX,y:cell.maxY-2,width:5,height:2).fill()
             }
+        }
+        if limit {
+            NSColor.systemRed.setStroke()
+            let edge=NSBezierPath(roundedRect:bounds.insetBy(dx:1,dy:1),xRadius:9,yRadius:9)
+            edge.lineWidth=2;edge.stroke()
         }
     }
 }
 
 @MainActor final class Deck:NSPanel {
-    private let strip=DeckView(frame:NSRect(x:0,y:0,width:240,height:20))
+    private let strip=DeckView(frame:NSRect(x:0,y:0,width:276,height:23))
     private weak var capture:Capture?
     private var timer:Timer?
     private var levelValue=DeckLevel()
@@ -93,7 +102,7 @@ struct DeckLevel {
     override var canBecomeMain:Bool {false}
     init(screen:NSScreen){
         let area=screen.visibleFrame
-        let rect=NSRect(x:floor(area.midX-120),y:area.minY+2,width:240,height:20)
+        let rect=NSRect(x:floor(area.midX-138),y:area.minY+2,width:276,height:23)
         super.init(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         isReleasedWhenClosed=false;ignoresMouseEvents=true;isOpaque=false;backgroundColor = .clear
         level = .floating;hidesOnDeactivate=false;hasShadow=false
@@ -120,12 +129,14 @@ struct DeckLevel {
         precondition(full.withUnsafeMutableBufferPointer{signal.process($0)}==32768 && full==copy)
         precondition(copy.withUnsafeMutableBufferPointer{off.process($0)}==32768 && full==copy)
         var v=DeckLevel();v.advance(0,now:1);precondition(v.bars==0)
+        v.advance(17000,now:1.5);precondition(v.bars==37 && !v.atLimit)
         v.advance(32768,now:2);precondition(v.bars==40 && v.peak==40)
-        v.advance(0,now:2.3);precondition(v.bars<40 && v.peak==40)
+        v.advance(0,now:2.3);precondition(v.bars<40 && v.peak==40 && v.atLimit)
+        v.advance(0,now:3.1);precondition(!v.atLimit)
         v.advance(0,now:5);precondition(v.bars==0 && v.peak==0)
         if let screen=NSScreen.main {
             let panel=Deck(screen:screen);precondition(!panel.canBecomeKey && panel.ignoresMouseEvents && !panel.isVisible)
-            precondition(panel.frame.maxY<=screen.visibleFrame.minY+22)
+            precondition(panel.frame.maxY<=screen.visibleFrame.minY+25)
             v.advance(32000,now:6);panel.strip.update(v)
             if let rep=panel.strip.bitmapImageRepForCachingDisplay(in:panel.strip.bounds){
                 panel.strip.cacheDisplay(in:panel.strip.bounds,to:rep)

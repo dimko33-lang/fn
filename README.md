@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 33)](https://github.com/dimko33-lang/fn/releases/download/v3.8-preview.33/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 34)](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -62,7 +62,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
-| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.8 Preview 33](https://github.com/dimko33-lang/fn/releases/download/v3.8-preview.33/fn-macos-universal.zip) |
+| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.8.1 Preview 34](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.8 Alpha 9](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) |
 | Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.10.2 Alpha 21](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) |
 
@@ -108,9 +108,13 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
 
-## Mac 3.8 · Помните кассетные деки?
+## Mac 3.8.1 · Черновик и шкала
 
-<img src="docs/level.png" width="240" alt="Красная лампочка записи и моношкала с зелёными, янтарными и красными сегментами">
+Если прямой ввод прервался, полный текст доступен через «Скопировать последний прерванный ввод» до следующего прерывания или выхода. В Telegram по Fn программа пытается допечатать только остаток при точном совпадении поля, текста и курсора. Без Enter. В Terminal автоматического повтора нет.
+
+Четыре красных сегмента предупреждают о приближении к пределу (выше −6 дБFS). Красная рамка на секунду отмечает достижение предела PCM.
+
+<img src="docs/level.png" width="276" alt="Красная лампочка записи и моношкала с зелёными, янтарными и красными сегментами">
 
 Теперь видно, что микрофон включён, даже если молчишь и смотришь не на ту половину экрана. Красная точка горит во время записи. Полоска внизу показывает уровень звука после усиления, до распознавания. Отдельная отметка ненадолго запоминает пик. Шкала не принимает клики и исчезает вместе с записью.
 

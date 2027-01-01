@@ -63,7 +63,7 @@ import Cocoa
     init(screen:NSScreen, owner:Voice) {
         area = screen.visibleFrame
         width = min(984,area.width-40)
-        super.init(contentRect:NSRect(x:area.midX-width/2,y:area.minY+22,width:width,height:134),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        super.init(contentRect:NSRect(x:area.midX-width/2,y:area.minY+28,width:width,height:134),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         self.owner = owner; becomesKeyOnlyIfNeeded = true
         isFloatingPanel = true; isOpaque = false; backgroundColor = .clear; hasShadow = true
         hidesOnDeactivate = false; level = .floating; isReleasedWhenClosed = false
@@ -124,7 +124,7 @@ import Cocoa
         let empty = value.isEmpty && !interacted
         let height = min(maxHeight,max(60,needed+25))
         let panelWidth:CGFloat = empty ? min(144,width) : width
-        let rect = NSRect(x:area.midX-panelWidth/2,y:area.minY+22,width:panelWidth,height:height)
+        let rect = NSRect(x:area.midX-panelWidth/2,y:area.minY+28,width:panelWidth,height:height)
         setFrame(rect,display:display,animate:false)
         caption.frame = NSRect(x:14,y:height-38,width:18,height:21)
         scroll.frame = NSRect(x:37,y:11,width:panelWidth-48,height:height-22)
