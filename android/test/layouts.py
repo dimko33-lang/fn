@@ -33,14 +33,20 @@ with tempfile.TemporaryDirectory() as tmp:
     for path in files:
         rows=ET.parse(path).getroot()
         codes=[[int(k.get(a+'codes')) for k in row] for row in rows]
-        if path.stem in ('extra','numpad'):
+        if path.stem in ('symbols','extra','numpad'):
             assert len(rows)==4 and all(r.get(a+'keyHeight')=='@dimen/fn_symbol_height' for r in rows[:3])
             assert rows[-1].get(a+'rowEdgeFlags')=='bottom'
-            if path.stem=='extra':
+            if path.stem=='symbols':
+                assert codes[0]==list(map(ord,'1234567890'))
+                assert codes[1]==list(map(ord,'@#₽_&-+()/'))
+                assert codes[2]==[-1,42,34,39,58,59,33,63,-5]
+                assert codes[3]==[-2,44,-102,32,46,10]
+            elif path.stem=='extra':
                 assert codes[0]==list(map(ord,'~`|•√π÷×§Δ'))
                 assert codes[1]==list(map(ord,'£€$¢^°={}\\'))
                 assert codes[2]==[-1,*map(ord,'%©®™✓[]'),-5]
                 assert codes[3]==[-2,60,-102,32,62,10]
+            if path.stem!='numpad':
                 for r,expected in zip(rows,[[10]*10,[10]*10,[15]+[10]*7+[15],[15,10,10,40,10,15]]):
                     assert [float(k.get(a+'keyWidth').removesuffix('%p')) for k in r]==expected
             else:
@@ -50,7 +56,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert len(rows)==5
             assert codes[0]==list(map(ord,'1234567890'))
             assert codes[-1]==[-2,44,-101,32,46,10]
-            if path.stem=='emoji':assert ord('😊') in codes[3]
+            if path.stem=='emoji':
+                assert ord('😊') in codes[3]
+                assert set(map(ord,'«»“”—…ёъ')) <= set(codes[2])
         if path.stem=='russian':
             assert list(map(len,codes))==[10,11,11,11,6]
             assert codes[1]==list(map(ord,'йцукенгшщзх'))

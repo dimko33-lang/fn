@@ -24,7 +24,7 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
         symbols=new Keyboard(s,R.xml.symbols,0,width,height);extra=new Keyboard(s,R.xml.extra,0,width,height);
         emoji=new Keyboard(s,R.xml.emoji,0,width,height);numpad=new Keyboard(s,R.xml.numpad,0,width,height);
         // Round shared boundaries, not individual widths: avoid cumulative drift across a row.
-        for(Keyboard board:new Keyboard[]{extra,numpad}){
+        for(Keyboard board:new Keyboard[]{symbols,extra,numpad}){
             int row=-1,units=0;
             for(Keyboard.Key k:board.getKeys()){
                 if(k.y!=row){row=k.y;units=0;}
@@ -38,7 +38,7 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
         display(letters());
     }
     private Keyboard letters(){return english?en:ru;}
-    boolean tall(Keyboard board){return board==extra || board==numpad;}
+    boolean tall(Keyboard board){return board==symbols || board==extra || board==numpad;}
     void toggleEmoji(){shift=false;display(view.getKeyboard()==emoji?letters():emoji);}
     void reset(EditorInfo e){
         view.dismissMarks();shift=false;
@@ -50,7 +50,7 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
         for(Keyboard.Key k:board.getKeys()){
             int code=k.codes[0];
             switch(code){
-                case Keyboard.KEYCODE_SHIFT:k.label=alpha?(shift?"⇧":"↑"):(board==symbols?"2/2":"?123");break;
+                case Keyboard.KEYCODE_SHIFT:k.label=alpha?(shift?"⇧":"↑"):(board==symbols?"=\\<":"?123");break;
                 case NUMPAD:k.label="1234";break;
                 case Keyboard.KEYCODE_DELETE:k.label="⌫";break;
                 case Keyboard.KEYCODE_MODE_CHANGE:k.label=alpha?"?123":(english?"ABC":"АБВ");break;

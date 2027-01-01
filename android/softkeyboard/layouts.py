@@ -30,13 +30,15 @@ def emit(name,rows,weights):
     ET.ElementTree(root).write(Path(sys.argv[1])/(name+'.xml'),encoding='utf-8',xml_declaration=True)
 
 ru=layers('йцукенгшщзх','фывапролджэ','ячсмитьбю')
-symbols=layers('«»“”\'"():;—','!?@#%&+-/=','[]{}…_ёъ')
-emoji=layers('₽$€£¥№_~^°','[]{}<>|\\*`…','😊😂❤👍🙏🔥🐾🙂😉')
+emoji=layers('₽$€£¥№_~^°','«»“”—…ёъ|`','😊😂❤👍🙏🔥🐾🙂😉')
 footer=[-2,44,-101,32,46,10]
-for name,rows in [('latin',eng),('russian',ru),('symbols',symbols),('emoji',emoji)]:
+for name,rows in [('latin',eng),('russian',ru),('emoji',emoji)]:
     side=1.5 if name=='latin' else 1.25
     emit(name,[chars('1234567890'),*rows,footer],{3:[side]+[1]*(len(rows[2])-2)+[side],4:[15,10,10,40,10,15]})
 
+symbol_widths={2:[15]+[10]*7+[15],3:[15,10,10,40,10,15]}
+emit('symbols',[chars('1234567890'),chars('@#₽_&-+()/'),[-1,*chars('*"\':;!?'),-5],
+                [-2,44,-102,32,46,10]],symbol_widths)
 emit('extra',[chars('~`|•√π÷×§Δ'),chars('£€$¢^°={}\\'),[-1,*chars('%©®™✓[]'),-5],
-              [-2,ord('<'),-102,32,ord('>'),10]],{2:[15]+[10]*7+[15],3:[15,10,10,40,10,15]})
+              [-2,ord('<'),-102,32,ord('>'),10]],symbol_widths)
 emit('numpad',[[-1,*chars('123'),-5],chars('+456-'),chars('×789÷'),[-2,*chars(',0.'),10]],{})
