@@ -1,5 +1,7 @@
 <resources>
-    <dimen name="fn_key_height">49dp</dimen>
+    <dimen name="fn_key_height">48dp</dimen>
+    <fraction name="system_corner">18%p</fraction>
+    <fraction name="space_width">22%p</fraction>
     <string name="name">Fn²</string>
     <string name="voice">Русский / English · диктовка</string>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">

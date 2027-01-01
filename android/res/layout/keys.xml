@@ -1,4 +1,4 @@
 <android.inputmethodservice.KeyboardView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:padding="0dp" android:background="#10151F" android:keyBackground="@drawable/key"
-    android:keyTextColor="#F1F6FF" android:keyTextSize="21sp" android:labelTextSize="14sp" />
+    android:keyTextColor="#E6EBF3" android:keyTextSize="18dp" android:labelTextSize="12dp" />

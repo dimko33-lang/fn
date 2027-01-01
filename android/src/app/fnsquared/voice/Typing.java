@@ -14,7 +14,7 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
     private final VoiceKeyboard service;
     final KeyboardView view;
     private final Keyboard ru,en,symbols,extra;
-    private boolean english,shift;
+    private boolean english,shift,cornerTouch;
     private static final int LANGUAGE=-101;
     Typing(VoiceKeyboard s, KeyboardView v){
         service=s;view=v;
@@ -22,6 +22,16 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
         symbols=new Keyboard(s,R.xml.symbols);extra=new Keyboard(s,R.xml.extra);
         english=s.getSharedPreferences("mode",0).getBoolean("english",false);
         view.setPreviewEnabled(false);view.setOnKeyboardActionListener(this);
+        // Ignore taps in One UI's reserved corner even with proximity correction.
+        view.setOnTouchListener((keyboard,event)->{
+            if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){
+                cornerTouch=false;
+                for(Keyboard.Key k:view.getKeyboard().getKeys()){
+                    if(k.codes[0]==LANGUAGE){cornerTouch=event.getY()>=k.y && event.getX()<k.x;break;}
+                }
+            }
+            return cornerTouch;
+        });
         display(letters());
     }
     private Keyboard letters(){return english?en:ru;}
