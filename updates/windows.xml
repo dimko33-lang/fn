@@ -1,6 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel>
 <title>Fn² · Windows</title>
-<item><title>Fn² 3.5 · 23</title>
-<enclosure url="https://github.com/dimko33-lang/fn/releases/download/v3.5.0-preview.23/fn-windows-x64.zip" sparkle:version="23" sparkle:shortVersionString="3.5" sparkle:os="windows-x64" sparkle:edSignature="7gDtoiClnkSjHwcdR+Sq8Zpjve6091GyM9KntYurd5WHqjEIJLiQdi105umr+aSXvFEX2vFzsHtDZ+KWRVQ+Bw==" length="275742451" type="application/zip"/>
+<item><title>Fn² 3.5.1 · 24</title>
+<enclosure url="https://github.com/dimko33-lang/fn/releases/download/windows-v3.5.1-alpha.6/fn-windows-x64.zip" sparkle:version="24" sparkle:shortVersionString="3.5.1" sparkle:os="windows-x64" sparkle:edSignature="h29MJKTrGF7jYactakHJID6x1Z3df0v00u/+g/KbNHx5TvWONVZ+IW4BFARGE+QSUcdO3Oju8oD9NLS4rYspCQ==" length="275742699" type="application/zip" />
 </item></channel></rss>
