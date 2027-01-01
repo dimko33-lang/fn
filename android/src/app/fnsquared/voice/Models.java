@@ -60,6 +60,7 @@ public final class Models extends Activity {
         SharedPreferences.Editor edit=context.getSharedPreferences("mode",0).edit().putBoolean("giga",useGiga);
         if(useGiga)edit.putString(PRIMARY,model);
         edit.apply();
+        if(ModelPool.mode(context)==Retention.ALWAYS)ModelPool.pin(context);
     }
     private void refresh(){
         ui.removeCallbacks(tick);

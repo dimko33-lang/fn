@@ -10,16 +10,10 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.*;
 import java.io.*;
-import java.util.concurrent.*;
 import static android.Manifest.permission.RECORD_AUDIO;
 
 public final class VoiceKeyboard extends InputMethodService {
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
-    // Native models are owned exclusively by the serial worker.
-    private Recognizer engine;
-    private boolean prepared;
-    private boolean warmAttempted;
     private static final int SURFACE=0xff29292e;
     private TextView modelLabel;
     private Toolbar meter;
@@ -29,11 +23,11 @@ public final class VoiceKeyboard extends InputMethodService {
         String name=Models.variant(this);
         boolean useGiga=getSharedPreferences("mode",0).getBoolean("giga",false);
         if(!primary.equals(name) || useGiga!=giga){
-            primary=name;giga=useGiga;warmAttempted=false;
+            primary=name;giga=useGiga;
         }
     }
     @Override public void onCreate(){
-        super.onCreate();syncSelection();
+        super.onCreate();syncSelection();ModelPool.visibility(this,false,true);
         getSharedPreferences("mode",0).registerOnSharedPreferenceChangeListener(gainListener);
     }
     private ImageButton settingsKey;
@@ -81,27 +75,8 @@ public final class VoiceKeyboard extends InputMethodService {
     }
     // Called on the UI thread only. A tap during loading queues behind this task.
     private void warm(){
-        if(mic==null || warmAttempted || destroyed || !allowed || checkSelfPermission(RECORD_AUDIO)!=0)return;
-        warmAttempted=true;
-        boolean next=giga;String name=primary;
-        worker.execute(()->{
-            android.content.SharedPreferences prefs=getSharedPreferences("mode",0);
-            // If Android killed us inside native loading, don't loop on each keyboard opening.
-            String guard=next?"loading"+name:"loadingTiny";
-            if(!prefs.getBoolean(guard,false) && prefs.edit().putBoolean(guard,true).commit()){
-                try{
-                    openModel(next,name);
-                    prefs.edit().remove(guard).apply();
-                }catch(Exception|LinkageError failure){releaseModel();}
-            }
-        });
-    }
-    private void releaseModel(){prepared=false;if(engine!=null){engine.close();engine=null;}}
-    private void openModel(boolean useGiga,String name) throws IOException {
-        if(engine!=null && ((engine instanceof Giga)!=useGiga || (useGiga && !name.equals(((Giga)engine).variant))))releaseModel();
-        if(prepared)return;
-        if(engine==null)engine=useGiga?new Giga(name):new Engine();
-        engine.open(models(useGiga,name));prepared=true;
+        if(mic==null || destroyed || !allowed || checkSelfPermission(RECORD_AUDIO)!=0)return;
+        ModelPool.warm(this,giga,primary);
     }
     private Typing typing;
     private ImageButton mic;
@@ -175,11 +150,11 @@ public final class VoiceKeyboard extends InputMethodService {
         return v!=InputType.TYPE_TEXT_VARIATION_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
     }
     @Override public void onStartInput(EditorInfo e,boolean restart){super.onStartInput(e,restart);closePanel();dismissMarks();cancel();allowed=safe(e);}
-    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);syncSelection();warm();idle();}
-    @Override public void onFinishInputView(boolean finishing){closePanel();cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
+    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);ModelPool.visibility(this,true,true);syncSelection();warm();idle();}
+    @Override public void onFinishInputView(boolean finishing){closePanel();cancel();ModelPool.visibility(this,false,true);if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
     @Override public void onFinishInput(){closePanel();dismissMarks();cancel();super.onFinishInput();}
-    @Override public void onWindowHidden(){closePanel();dismissMarks();cancel();super.onWindowHidden();}
-    @Override public void onDestroy(){destroyed=true;getSharedPreferences("mode",0).unregisterOnSharedPreferenceChangeListener(gainListener);cancel();worker.execute(this::releaseModel);worker.shutdown();super.onDestroy();}
+    @Override public void onWindowHidden(){closePanel();dismissMarks();cancel();ModelPool.visibility(this,false,!destroyed);super.onWindowHidden();}
+    @Override public void onDestroy(){destroyed=true;getSharedPreferences("mode",0).unregisterOnSharedPreferenceChangeListener(gainListener);cancel();super.onDestroy();ModelPool.visibility(this,false,false);}
     private void idle(){
         if(mic==null)return;
         mic.setKeepScreenOn(false);modelsUI();
@@ -213,7 +188,7 @@ public final class VoiceKeyboard extends InputMethodService {
         r.telegram=Build.VERSION.SDK_INT>=34 && TelegramText.supported(getCurrentInputEditorInfo().packageName);
         run=r;modelsUI();
         action(R.drawable.stop,"Подготовка · отменить",0xffb5caff,true);mic.setKeepScreenOn(true);
-        worker.execute(()->record(r));
+        ModelPool.worker.execute(()->record(r));
     }
     private boolean valid(Run r){return run==r && !r.cancel && r.field==getCurrentInputConnection() && safe(getCurrentInputEditorInfo());}
     private static TelegramText telegramStart(InputConnection field){
@@ -262,31 +237,10 @@ public final class VoiceKeyboard extends InputMethodService {
             if((ns!=ne || ne!=r.committed.cursor()) && !unchanged(r)){cancel();idle();}
         }else if(ns!=ne || (!r.shown.isEmpty() && (end<0 || ne!=end))){cancel();idle();}
     }
-    private File models(boolean useGiga,String variant) throws IOException {
-        if(useGiga && variant.equals("Multi")){
-            if(!MultiPack.installed(getNoBackupFilesDir()))throw new IOException();
-            return new File(getNoBackupFilesDir(),MultiPack.ID);
-        }
-        File dir=new File(getNoBackupFilesDir(),useGiga?"giga-v4-int8-1":"tiny-v1");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
-        String[] files=useGiga?new String[]{"frontend.onnx","step.onnx","decoder.onnx","joint.onnx","pieces.txt"}:new String[]{"en-ru-uk.tzf","silero_vad.onnx","tinypar.tpar"};
-        if(useGiga && variant.equals("Dev")){
-            File dev=new File(dir,"dev");if(!dev.isDirectory()&&!dev.mkdirs())throw new IOException();
-            files=new String[]{"frontend.onnx","step.onnx","dev/decoder.onnx","dev/joint.onnx","pieces.txt"};
-        }
-        for(String name:files){
-            File out=new File(dir,name);if(out.isFile())continue;
-            File tmp=new File(dir,name+".tmp");
-            try(InputStream in=getAssets().open(name);FileOutputStream stream=new FileOutputStream(tmp)){
-                byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)stream.write(buf,0,n);
-            }
-            if(!tmp.renameTo(out))throw new IOException();
-        }
-        return dir;
-    }
     private void record(Run r){
         if(r.cancel)return;
         AudioRecord audio=null;String error="Поле ввода не отвечает";
-        boolean consumed=false;
+        Recognizer engine=null;
         try{
             // InputConnection can wait seconds for another app. Never block the tap handler.
             CharSequence selected=r.field.getSelectedText(0);
@@ -297,10 +251,8 @@ public final class VoiceKeyboard extends InputMethodService {
             if(r.cancel)return;
             if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";
             error="Не удалось открыть "+(r.giga?r.variant:"TinyASR")+". Выберите другую модель.";
-            try{openModel(r.giga,r.variant);}catch(Exception|LinkageError failure){releaseModel();throw failure;}
+            engine=ModelPool.begin(this,r.giga,r.variant);
             if(r.cancel)return;
-            prepared=false;consumed=true;
-            getSharedPreferences("mode",0).edit().remove(r.giga?"loading"+r.variant:"loadingTiny").apply();
             error="Микрофон недоступен · проверьте разрешение";
             int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IOException();
@@ -330,7 +282,7 @@ public final class VoiceKeyboard extends InputMethodService {
             String message=error;ui.post(()->{if(run==r){cancel();idle();hint(message);}});
         }finally{
             if(audio!=null)audio.release();
-            if(consumed && engine!=null)engine.reset();
+            if(engine!=null)engine.reset();
         }
     }
 }

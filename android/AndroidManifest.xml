@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.fnsquared.voice" android:versionCode="23" android:versionName="0.11.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.fnsquared.voice" android:versionCode="24" android:versionName="0.12.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="37" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Samsung's SemVibratorHelper invokes Vibrator from the IME process. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <queries><package android:name="app.fnsquared.updater" /></queries>
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
     <application android:label="@string/name" android:icon="@drawable/icon" android:allowBackup="false" android:extractNativeLibs="true" android:theme="@style/AppTheme" android:supportsRtl="true">
+        <service android:name=".ModelKeeper" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled local keyboard speech model cache to avoid loading weights on each use; no audio capture" />
+        </service>
         <activity android:name=".MicPermission" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".Upgrade" android:exported="false" android:theme="@android:style/Theme.Material.Dialog.Alert" />
         <activity android:name=".Models" android:exported="false" />

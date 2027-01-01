@@ -9,10 +9,32 @@ import android.widget.*;
 import static android.Manifest.permission.RECORD_AUDIO;
 
 public final class MainActivity extends Activity {
-    private Button mic,enable;
+    private Button mic,enable,retention;
+    private TextView memoryStatus;
+    private final Runnable reportMemory=new Runnable(){
+        @Override public void run(){
+            String state=ModelPool.status();
+            if(!state.contentEquals(memoryStatus.getText()))memoryStatus.setText(state);
+            memoryStatus.postDelayed(this,1000);
+        }
+    };
+    private void refreshRetention(){
+        retention.setText("Модель в памяти  ·  "+Retention.LABELS[Retention.index(ModelPool.mode(this))]+"  ▾");
+    }
+    private void chooseRetention(){
+        new android.app.AlertDialog.Builder(this).setTitle("Хранить модель в памяти")
+            .setSingleChoiceItems(Retention.LABELS,Retention.index(ModelPool.mode(this)),(dialog,index)->{
+                dialog.dismiss();int mode=Retention.VALUES[index];
+                ModelKeeper.apply(this,mode);refreshRetention();
+                if(mode==Retention.ALWAYS && android.os.Build.VERSION.SDK_INT>=33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},2);
+            }).setNegativeButton("Отмена",null).show();
+    }
     private Switch gain;
     private final SharedPreferences.OnSharedPreferenceChangeListener gainListener=(prefs,key)->{
         if(MicInput.KEY.equals(key))gain.setChecked(prefs.getBoolean(key,true));
+        if(Retention.KEY.equals(key))refreshRetention();
     };
     private InputMethodManager manager;
     private LinearLayout box;
@@ -30,6 +52,10 @@ public final class MainActivity extends Activity {
         scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         label("Fn²   /   Настройки",25,0xff97f0ce);
         button("Модели · Giga, Tiny, Dev, Multi",v->startActivity(new Intent(this,Models.class)));
+        retention=button("",v->chooseRetention());refreshRetention();
+        memoryStatus=new TextView(this);memoryStatus.setTextSize(15);memoryStatus.setTextColor(0xff97f0ce);
+        memoryStatus.setPadding(0,dp(8),0,0);box.addView(memoryStatus);
+        label("Авто — пока работает клавиатура. Таймер отсчитывается после её скрытия. «Постоянно» запускает службу с уведомлением, без записи звука. Android может освободить память при нехватке ресурсов.",15,0xffc7cfdf);
         SharedPreferences prefs=getSharedPreferences("mode",0);
         gain=new Switch(this);gain.setText(R.string.gain_hint);gain.setTextSize(18);gain.setMinHeight(dp(54));
         gain.setChecked(prefs.getBoolean(MicInput.KEY,true));
@@ -94,12 +120,14 @@ public final class MainActivity extends Activity {
     @Override protected void onStart(){
         super.onStart();SharedPreferences prefs=getSharedPreferences("mode",0);
         prefs.registerOnSharedPreferenceChangeListener(gainListener);
+        refreshRetention();reportMemory.run();
         gain.setChecked(prefs.getBoolean(MicInput.KEY,true));
     }
     @Override protected void onStop(){
+        memoryStatus.removeCallbacks(reportMemory);
         getSharedPreferences("mode",0).unregisterOnSharedPreferenceChangeListener(gainListener);
         super.onStop();
     }
-    @Override public void onResume(){super.onResume();refresh();}
+    @Override public void onResume(){super.onResume();refresh();ModelKeeper.resume(this);}
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] result){super.onRequestPermissionsResult(code,p,result);refresh();}
 }

@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 34)](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.11.1-alpha.23/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 34)](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.12.0-alpha.24/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -58,13 +58,13 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.11.1-alpha.23/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Нажмите **шестерёнку или название модели**: на месте клавиш откроются выбор модели, усиление и другие быстрые настройки. При записи рядом с микрофоном появляется шкала.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.12.0-alpha.24/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Нажмите **шестерёнку или название модели**: на месте клавиш откроются выбор модели, усиление и другие быстрые настройки. При записи рядом с микрофоном появляется шкала.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
 | macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.8.1 Preview 34](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.8 Alpha 9](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) |
-| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.11.1 Alpha 23](https://github.com/dimko33-lang/fn/releases/download/android-v0.11.1-alpha.23/fn-android-arm64.apk) |
+| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.12.0 Alpha 24](https://github.com/dimko33-lang/fn/releases/download/android-v0.12.0-alpha.24/fn-android-arm64.apk) |
 
 ## Обновления
 
@@ -107,6 +107,10 @@ Fn² — инструмент для тех, кто хочет успевать 
 Если другая программа диктовки тоже использует Fn, на время работы с Fn² закройте её. Удалять ничего не нужно.
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
+
+## Android 0.12.0 · Модель в памяти
+
+Если после перерыва долго запускается диктовка, откройте приложение **Fn² → Модель в памяти**. Можно оставить «Автоматически», выгружать веса через 15 минут или час после скрытия клавиатуры либо выбрать «Постоянно». В последнем случае работает служба с уведомлением, без записи звука. Android всё равно может освободить память. Исправлена причина аварийного завершения при виброотклике на Samsung.
 
 ## Mac 3.8.1 · Черновик и шкала
 
