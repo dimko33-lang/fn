@@ -80,8 +80,8 @@ public final class Models extends Activity {
     }
     private void download(){
         if(!companion()){
-            new AlertDialog.Builder(this).setMessage("Клавиатура не имеет доступа в интернет. Установите «Fn² Обновления» 1.1 или новее поверх прежней версии и вернитесь сюда.")
-                .setPositiveButton("Скачать утилиту",(d,w)->Links.open(this,"https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-updater.apk"))
+            new AlertDialog.Builder(this).setMessage("Клавиатура не имеет доступа в интернет. Установите «Fn² Обновления» 1.2 или новее поверх прежней версии и вернитесь сюда.")
+                .setPositiveButton("Скачать утилиту",(d,w)->Links.open(this,Links.APK))
                 .setNegativeButton("Отмена",null).show();return;
         }
         new AlertDialog.Builder(this).setMessage("Скачать 802 МБ с Hugging Face? Потоковая версия ONNX от Tdhdcd. Понадобится около 850 МБ свободного места.")

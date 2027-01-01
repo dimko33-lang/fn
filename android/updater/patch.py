@@ -34,6 +34,10 @@ if __name__=='__main__':
     build=int(manifest.get(ns+'versionCode'));version=manifest.get(ns+'versionName')
     new=Path(sys.argv[1]);out=new.parent
     feed=dict(build=build,version=version,tag=f'android-v{version}-alpha.{build}',sha256=digest(new.read_bytes()).hex(),patches={})
+    helper=ET.parse(Path(__file__).with_name('AndroidManifest.xml')).getroot()
+    apk=(out/'fn-updater.apk').read_bytes()
+    feed['size']=new.stat().st_size
+    feed['updater']=dict(build=int(helper.get(ns+'versionCode')),version=helper.get(ns+'versionName'),size=len(apk),sha256=digest(apk).hex())
     for arg in sys.argv[2:]:
         code,old=arg.split('=',1)
         if not 0<int(code)<build or code in feed['patches']:raise ValueError(code)

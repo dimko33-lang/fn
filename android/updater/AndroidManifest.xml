@@ -1,10 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.fnsquared.updater" android:versionCode="2" android:versionName="1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.fnsquared.updater" android:versionCode="3" android:versionName="1.2">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="37" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries><package android:name="app.fnsquared.voice" /></queries>
     <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Fn² Обновления" android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity android:name=".Check" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".Check" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
