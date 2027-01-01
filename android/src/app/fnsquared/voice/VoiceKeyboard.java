@@ -18,6 +18,9 @@ public final class VoiceKeyboard extends InputMethodService {
     private final Handler ui=new Handler(Looper.getMainLooper());
     // Native models are owned exclusively by the serial worker.
     private Recognizer engine;
+    private boolean prepared;
+    private boolean warming,warmAttempted;
+    private static final int SURFACE=0xff29292e;
     private Button gigaKey,tinyKey;
     private boolean giga,switching,destroyed;
     @Override public void onCreate(){
@@ -28,8 +31,8 @@ public final class VoiceKeyboard extends InputMethodService {
         cap.setColor(active?0xffb5caff:0xff414148);
         key.setBackground(new InsetDrawable(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),cap,null),dp(2),dp(8),dp(2),dp(8)));
         key.setTextColor(active?0xff102245:0xffdedee6);key.setSelected(active);
-        key.setText(active && switching?"…":label);
-        key.setEnabled(!switching && run==null);
+        key.setText(active && (switching || warming)?"…":label);
+        key.setEnabled(!switching && !warming && run==null);
     }
     private ImageButton chatKey,updatesKey;
     private void modelsUI(){
@@ -49,11 +52,11 @@ public final class VoiceKeyboard extends InputMethodService {
     }
     private void select(boolean next){
         if(dismissMarks())return;
-        if(run!=null || switching || next==giga || destroyed)return;
+        if(run!=null || switching || warming || next==giga || destroyed)return;
         switching=true;giga=next;idle();
         worker.execute(()->{
             try{
-                openModel(next);engine.reset();
+                openModel(next);
                 ui.post(()->{if(!destroyed){switching=false;getSharedPreferences("mode",0).edit().putBoolean("giga",next).apply();idle();}});
             }catch(Exception|LinkageError failure){
                 releaseModel();
@@ -61,11 +64,30 @@ public final class VoiceKeyboard extends InputMethodService {
             }
         });
     }
-    private void releaseModel(){if(engine!=null){engine.close();engine=null;}}
+    // Called on the UI thread only. A tap during loading queues behind this task.
+    private void warm(){
+        if(mic==null || warmAttempted || switching || destroyed || !allowed || checkSelfPermission(RECORD_AUDIO)!=0)return;
+        warmAttempted=warming=true;
+        boolean next=giga;
+        worker.execute(()->{
+            android.content.SharedPreferences prefs=getSharedPreferences("mode",0);
+            // If Android killed us inside native loading, don't loop on each keyboard opening.
+            String guard=next?"loadingGiga":"loadingTiny";
+            if(!prefs.getBoolean(guard,false) && prefs.edit().putBoolean(guard,true).commit()){
+                try{
+                    openModel(next);
+                    prefs.edit().remove(guard).apply();
+                }catch(Exception|LinkageError failure){releaseModel();}
+            }
+            ui.post(()->{if(!destroyed){warming=false;modelsUI();}});
+        });
+    }
+    private void releaseModel(){prepared=false;if(engine!=null){engine.close();engine=null;}}
     private void openModel(boolean useGiga) throws IOException {
         if(engine!=null && (engine instanceof Giga)!=useGiga)releaseModel();
+        if(prepared)return;
         if(engine==null)engine=useGiga?new Giga():new Engine();
-        engine.open(models(useGiga));
+        engine.open(models(useGiga));prepared=true;
     }
     private Typing typing;
     private ImageButton mic;
@@ -75,6 +97,7 @@ public final class VoiceKeyboard extends InputMethodService {
         final InputConnection field;
         final boolean giga;
         volatile boolean stop,cancel;
+        boolean started;
         String shown="",prefix="";
         Run(InputConnection f,boolean g){field=f;giga=g;}
     }
@@ -98,14 +121,21 @@ public final class VoiceKeyboard extends InputMethodService {
         // One UI can draw the IME switcher over the bottom of the window even
         // with zero reported insets. Subtract space the system already reserved.
         int[] location=new int[2];box.getLocationOnScreen(location);
-        android.util.DisplayMetrics screen=new android.util.DisplayMetrics();box.getDisplay().getRealMetrics(screen);
+        Display display=box.getDisplay();if(display==null)return;
+        android.util.DisplayMetrics screen=new android.util.DisplayMetrics();display.getRealMetrics(screen);
         int outside=Math.max(0,screen.heightPixels-location[1]-box.getHeight());
         boolean tablet=getResources().getConfiguration().smallestScreenWidthDp>=600;
         int space=Math.max(0,Math.max(bottom,dp(tablet?48:32))-outside);
         if(box.getPaddingBottom()!=space)box.setPadding(box.getPaddingLeft(),0,box.getPaddingRight(),space);
     }
     @Override public View onCreateInputView(){
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setBackgroundColor(0xff29292e);
+        Window window=getWindow().getWindow();
+        if(window!=null){
+            window.setNavigationBarColor(SURFACE);
+            window.setNavigationBarDividerColor(SURFACE);
+            if(Build.VERSION.SDK_INT>=29)window.setNavigationBarContrastEnforced(false);
+        }
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setBackgroundColor(SURFACE);
         int edge=getResources().getDimensionPixelSize(R.dimen.keyboard_edge);
         box.setPadding(edge,0,edge,dp(48));
         box.setOnApplyWindowInsetsListener((v,i)->{v.post(()->fitNavigation(v));return i;});
@@ -129,7 +159,7 @@ public final class VoiceKeyboard extends InputMethodService {
         return v!=InputType.TYPE_TEXT_VARIATION_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
     }
     @Override public void onStartInput(EditorInfo e,boolean restart){super.onStartInput(e,restart);dismissMarks();cancel();allowed=safe(e);}
-    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);idle();}
+    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);warm();idle();}
     @Override public void onFinishInputView(boolean finishing){cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
     @Override public void onFinishInput(){dismissMarks();cancel();super.onFinishInput();}
     @Override public void onWindowHidden(){dismissMarks();cancel();super.onWindowHidden();}
@@ -141,7 +171,7 @@ public final class VoiceKeyboard extends InputMethodService {
     }
     boolean prepareTyping(){
         if(run==null)return true;
-        if(run.stop || run.shown.isEmpty())return false;
+        if(run.stop || (run.started && run.shown.isEmpty()))return false;
         cancel();idle();return true;
     }
     private void cancel(){
@@ -156,16 +186,13 @@ public final class VoiceKeyboard extends InputMethodService {
         if(dismissMarks())return;
         if(!allowed || switching || destroyed)return;
         if(run!=null){
+            if(!run.started){cancel();idle();return;}
             run.stop=true;action(R.drawable.stop,"Завершаю",0xff8792a6,false);return;
         }
         if(checkSelfPermission(RECORD_AUDIO)!=0){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
         InputConnection field=getCurrentInputConnection();if(field==null || !safe(getCurrentInputEditorInfo()))return;
-        CharSequence selected=field.getSelectedText(0);
-        if(selected!=null && selected.length()>0){hint("Снимите выделение и поставьте курсор");return;}
         Run r=new Run(field,giga);run=r;modelsUI();
-        CharSequence before=field.getTextBeforeCursor(1,0);
-        if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";
-        action(R.drawable.microphone,"Подготовка",0xff526586,true);mic.setKeepScreenOn(true);
+        action(R.drawable.stop,"Подготовка · отменить",0xffb5caff,true);mic.setKeepScreenOn(true);
         worker.execute(()->record(r));
     }
     private boolean valid(Run r){return run==r && !r.cancel && r.field==getCurrentInputConnection() && safe(getCurrentInputEditorInfo());}
@@ -202,16 +229,32 @@ public final class VoiceKeyboard extends InputMethodService {
         return dir;
     }
     private void record(Run r){
-        AudioRecord audio=null;String error=r.giga?"Не удалось открыть GigaAM":"Не удалось открыть TinyASR";
+        if(r.cancel)return;
+        AudioRecord audio=null;String error="Поле ввода не отвечает";
+        boolean consumed=false;
         try{
-            openModel(r.giga);if(r.cancel)return;
+            // InputConnection can wait seconds for another app. Never block the tap handler.
+            CharSequence selected=r.field.getSelectedText(0);
+            if(r.cancel)return;
+            if(selected!=null && selected.length()>0){error="Снимите выделение и поставьте курсор";throw new IOException();}
+            CharSequence before=r.field.getTextBeforeCursor(1,0);
+            if(r.cancel)return;
+            if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";
+            error=r.giga?"Не удалось открыть GigaAM":"Не удалось открыть TinyASR";
+            try{openModel(r.giga);}catch(Exception|LinkageError failure){releaseModel();throw failure;}
+            if(r.cancel)return;
+            prepared=false;consumed=true;
+            getSharedPreferences("mode",0).edit().remove(r.giga?"loadingGiga":"loadingTiny").apply();
             error="Микрофон недоступен · проверьте разрешение";
             int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IOException();
             audio=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,96000));
             if(r.cancel || r.stop){ui.post(()->deliver(r,"",true));return;}
             audio.startRecording();if(audio.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
-            ui.post(()->{if(valid(r)&&!r.stop)action(R.drawable.stop,"Стоп",0xffff987f,true);});
+            ui.post(()->{
+                if(valid(r)&&!r.stop){r.started=true;action(R.drawable.stop,"Стоп",0xffff987f,true);}
+                else if(run==r){cancel();idle();}
+            });
             error="Ошибка распознавания · попробуйте другую модель";
             short[] samples=new short[1600];long deadline=SystemClock.elapsedRealtime()+180000;
             while(!r.cancel&&!r.stop&&SystemClock.elapsedRealtime()<deadline){
@@ -221,6 +264,9 @@ public final class VoiceKeyboard extends InputMethodService {
             audio.stop();if(!r.cancel){String text=engine.feed(null,0);ui.post(()->deliver(r,text,true));}
         }catch(Exception|LinkageError failure){
             String message=error;ui.post(()->{if(run==r){cancel();idle();hint(message);}});
-        }finally{if(audio!=null)audio.release();if(engine!=null)engine.reset();}
+        }finally{
+            if(audio!=null)audio.release();
+            if(consumed && engine!=null)engine.reset();
+        }
     }
 }

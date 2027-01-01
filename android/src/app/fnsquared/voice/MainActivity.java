@@ -34,10 +34,34 @@ public final class MainActivity extends Activity {
         label("Нажмите облачко рядом с Tiny и расскажите Никите в Telegram, что вам неудобно в клавиатуре или диктовке. Например: «Хочу ставить скобки, не меняя раскладку». Так появилась панель знаков под точкой. Когда выйдет новая версия, нажмите круговую стрелку и попробуйте изменение.",16,0xffc7cfdf);
         label("Проверка",20,0xff97f0ce);
         EditText test=new EditText(this);test.setHint("Коснитесь здесь и нажмите на микрофон");test.setMinLines(3);test.setGravity(Gravity.TOP);test.setSaveEnabled(false);box.addView(test);
-        label("Слева над буквами выберите Giga или Tiny. Подсветка показывает активную модель. Дождитесь загрузки, нажмите микрофон и говорите, когда появится оранжевый круг с квадратом. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
+        label("Слева над буквами выберите Giga или Tiny. Подсветка показывает активную модель. Модель готовится при открытии клавиатуры. Можно сразу нажать микрофон. Голубой круг с квадратом — подготовка, оранжевый — говорите. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
+        if(android.os.Build.VERSION.SDK_INT>=30)button("Почему закрывалась Fn²?",v->showExits());
         button("Настройки приложения",v->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));
         button("Поговорить с Никитой…",v->Links.chat(this));
         label("Fn²  "+Links.version(this)+"  ·  GigaAM v4 + TinyASR  ·  ARM64",13,0xff97f0ce);refresh();
+    }
+    @android.annotation.TargetApi(30)
+    private void showExits(){
+        StringBuilder report=new StringBuilder();
+        try{
+            android.app.ActivityManager am=getSystemService(android.app.ActivityManager.class);
+            for(android.app.ApplicationExitInfo info:am.getHistoricalProcessExitReasons(getPackageName(),0,16)){
+                String why;
+                switch(info.getReason()){
+                    case android.app.ApplicationExitInfo.REASON_ANR:why="приложение не отвечало";break;
+                    case android.app.ApplicationExitInfo.REASON_CRASH:why="сбой приложения";break;
+                    case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE:why="сбой нативного кода";break;
+                    case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:why="не хватило памяти";break;
+                    case android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE:why="превышен лимит ресурсов";break;
+                    case android.app.ApplicationExitInfo.REASON_SIGNALED:why="остановка по сигналу "+info.getStatus();break;
+                    default:continue;
+                }
+                report.append(android.text.format.DateFormat.format("dd.MM HH:mm",info.getTimestamp())).append(" · ").append(why).append('\n');
+            }
+            if(report.length()==0)report.append("В последних записях Android нет сведений о сбоях Fn².");
+        }catch(RuntimeException unavailable){report.append("Android не предоставил сведения.");}
+        new android.app.AlertDialog.Builder(this).setTitle("Завершения Fn² по данным Android")
+            .setMessage(report+"\nВключая предыдущие версии. Ничего не отправляется.").setPositiveButton("Закрыть",null).show();
     }
     private void refresh(){
         mic.setText(checkSelfPermission(RECORD_AUDIO)==0?"✓   Микрофон разрешён":"1   Разрешить микрофон");
