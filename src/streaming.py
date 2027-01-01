@@ -126,9 +126,12 @@ class Giga:
             self.engine=Nemotron(catalog.verified(name),graph)
         else:self.engine=Engine(name=name)
         self.gate=SpeechGate()
+        self.bypass=False
     def reset(self):
         self.engine.reset(); self.gate.reset()
     def feed(self,raw):
+        if self.bypass:
+            return self.engine.feed(raw) if raw else self.engine.feed(bytes(10240),True)
         if not raw:
             # Pad the last syllable when recording stops mid-block.
             tail=self.gate.filter(b'',True)
@@ -150,7 +153,9 @@ def serve(engine):
         h=source.read(4)
         if len(h)!=4: return
         size,=struct.unpack('<I',h)
-        if size==0xffffffff: engine.reset(); reply('reset')
+        if size in (0xffffffff,0xfffffffe):
+            if isinstance(engine,Giga):engine.bypass=size==0xfffffffe
+            engine.reset(); reply('reset')
         elif size==0: reply('final',engine.feed(b''))
         else:
             if size>65536 or size%2: return

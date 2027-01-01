@@ -86,9 +86,10 @@ final class Worker {
         guard value.count == 2 else { throw Failure("Ошибка ответа") }
         return value
     }
-    func send(_ data:Data? = nil) throws -> [String] {
+    func send(_ data:Data? = nil, raw:Bool=false) throws -> [String] {
         guard let file = input else { throw Failure("Нет движка") }
-        var length = (data.map { UInt32($0.count) } ?? UInt32.max).littleEndian
+        // Reserved reset packets select the speech gate per take, without reloading weights.
+        var length = (data.map { UInt32($0.count) } ?? (raw ? UInt32.max-1 : UInt32.max)).littleEndian
         var packet = withUnsafeBytes(of:&length){ Data($0) }
         if let data { packet.append(data) }
         try file.write(contentsOf:packet)
@@ -116,10 +117,13 @@ final class Speech {
             catch { self.worker.close(); ready(false) }
         }
     }
+    private var raw=false
     func reset() {
+        let bypass = !UserDefaults.standard.bool(forKey:"useSilero")
         queue.async {
+            self.raw=bypass && self.worker.model != .tiny
             self.backup = Data(); self.failed = false
-            do { try self.worker.start(); _ = try self.worker.send() }
+            do { try self.worker.start(); _ = try self.worker.send(raw:self.raw) }
             catch { self.failed = true; self.worker.close() }
         }
     }
@@ -140,7 +144,7 @@ final class Speech {
             for attempt in 0...1 {
                 do {
                     if self.failed {
-                        try self.worker.start(); _ = try self.worker.send()
+                        try self.worker.start(); _ = try self.worker.send(raw:self.raw)
                         for pos in stride(from:0,to:self.backup.count,by:16000) {
                             _ = try self.worker.send(self.backup.subdata(in:pos..<min(pos+16000,self.backup.count)))
                         }
@@ -164,6 +168,14 @@ final class Capture {
     private var live = false
     private var installed = false
     private(set) var error = false
+    private var signal=MicSignal(boost:UserDefaults.standard.bool(forKey:"boostMic"))
+    private var peak=0
+    func takePeak()->Int {
+        guard lock.try() else {return 0}
+        defer {lock.unlock()}
+        let value=peak;peak=0;return value
+    }
+    var summary:String {signal.summary+(signal.boost ? " · усиление" : "")}
     func start(_ feed:@escaping(Data)->Void) throws {
         let node = engine.inputNode, fmt = node.outputFormat(forBus:0)
         guard fmt.sampleRate > 0, fmt.channelCount > 0,
@@ -182,7 +194,9 @@ final class Capture {
                 sent = true; flag.pointee = .haveData; return buffer
             }
             guard result != .error, let samples = out.int16ChannelData else { self.error = true; return }
-            feed(Data(bytes:samples[0],count:Int(out.frameLength)*2))
+            let pcm=UnsafeMutableBufferPointer(start:samples[0],count:Int(out.frameLength))
+            self.peak=max(self.peak,self.signal.process(pcm))
+            feed(Data(bytes:samples[0],count:pcm.count*2))
         }
         installed = true
         do { try engine.start() } catch { stop(); throw error }

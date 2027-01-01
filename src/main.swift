@@ -184,7 +184,7 @@ struct FnGesture {
                 guard let self else {return}
                 self.busy=false
                 if ok {
-                    model.save();self.refreshModels()
+                    model.save();self.refreshModels();self.refreshMic()
                 }
                 self.show(ok ? "Модель: " + item.title : "Ошибка загрузки. Оставлена прежняя модель.")
             }
@@ -227,12 +227,30 @@ struct FnGesture {
         let copied = board.setString(text,forType:.string)
         show(reason + (copied ? " · текст в буфере, ⌘V" : " · текст сохранён в меню Fn²"))
     }
+    private var deck:Deck?
+    private var micSettings=[NSMenuItem]()
+    private let micKeys=["hideMeter","boostMic","useSilero"]
+    private let lastLevel=NSMenuItem(title:"",action:nil,keyEquivalent:"")
+    private let lastStop=NSMenuItem(title:"",action:nil,keyEquivalent:"")
+    private func refreshMic(){
+        for item in micSettings {
+            let flag=UserDefaults.standard.bool(forKey:micKeys[item.tag])
+            item.state=(item.tag==0 ? !flag : flag) ? .on : .off
+            item.isEnabled=recorder==nil && !(item.tag==2 && SpeechModel.current == .tiny)
+        }
+    }
+    @objc private func changeMic(_ item:NSMenuItem){
+        guard recorder==nil, !busy else {NSSound.beep();return}
+        let key=micKeys[item.tag],prefs=UserDefaults.standard
+        prefs.set(!prefs.bool(forKey:key),forKey:key);refreshMic()
+    }
+    private func closeMeter(){deck?.stopMeter();deck=nil;refreshMic()}
     private var directActive=false, directFailed=false, fallback=false
     private var tailRevision=0
     private var telegramDeadline:TimeInterval?
     private func keepDraftOrStop() {
         directFailed=true
-        guard destination?.telegramDraftAllowed==true else {stop();return}
+        guard destination?.telegramDraftAllowed==true else {stop(returnToOrigin:false,reason:destination?.interruption ?? "Потеря поля ввода");return}
         let reason=destination?.interruption ?? "Ввод приостановлен"
         show(reason+" · запись продолжается · итог в меню", "🔴 Fn² · черновик")
     }
@@ -318,6 +336,15 @@ struct FnGesture {
         }
         refreshModels()
         menu.addItem(withTitle:"Модель",action:nil,keyEquivalent:"").submenu=models
+        let mic=NSMenu();mic.autoenablesItems=false
+        for (i,title) in ["Индикатор уровня внизу","Усилить тихую речь","Фильтр речи Silero"].enumerated(){
+            let item=mic.addItem(withTitle:title,action:#selector(changeMic(_:)),keyEquivalent:"")
+            item.tag=i;item.target=self;micSettings.append(item)
+        }
+        micSettings[1].toolTip="До +12 дБ с защитой от перегрузки. Фон тоже станет громче."
+        micSettings[2].toolTip="Прежний режим. Экономит ресурсы в паузах, но может пропустить тихую речь. Не применяется к Tiny."
+        for item in [NSMenuItem.separator(),lastLevel,lastStop]{item.isHidden=true;item.isEnabled=false;mic.addItem(item)}
+        menu.addItem(withTitle:"Микрофон",action:nil,keyEquivalent:"").submenu=mic;refreshMic()
         menu.addItem(withTitle:"Назначить клавишу…",action:#selector(selectShortcut),keyEquivalent:"").target = self
         menu.addItem(.separator())
         updates.attach(to:menu)
@@ -417,7 +444,7 @@ struct FnGesture {
         if updates.installPending && recorder == nil { return }
         switch gesture.event(pressed:pressed,time:time,recording:recorder != nil,busy:busy) {
         case .start: toggle()
-        case .finish: requestedEnter = autoEnter; stop(returnToOrigin:true)
+        case .finish: requestedEnter = autoEnter; stop(returnToOrigin:true,reason:pressed ? "Повторное нажатие" : "Клавиша отпущена после удержания")
         case .none: break
         }
     }
@@ -449,9 +476,13 @@ struct FnGesture {
                 }
             }
             limit = Timer.scheduledTimer(withTimeInterval:3600,repeats:false) { [weak self] _ in
-                DispatchQueue.main.async { if self?.generation == id { self?.stop() } }
+                DispatchQueue.main.async { if self?.generation == id { self?.stop(returnToOrigin:false,reason:"Лимит записи — 1 час") } }
             }
-            recorder = r; show(directActive ? "Запись прямо в поле" : fallback ? "Для этого поля открыт редактор" : "Запись", "🔴 Fn²")
+            recorder = r;refreshMic()
+            if !UserDefaults.standard.bool(forKey:"hideMeter"),let screen=NSScreen.main {
+                let meter=Deck(screen:screen);deck=meter;meter.start(r)
+            }
+            show(directActive ? "Запись прямо в поле" : fallback ? "Для этого поля открыт редактор" : "Запись", "🔴 Fn²")
             if !IsSecureEventInputEnabled(), let pid = target,
                NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
                 hud?.beginEditing()
@@ -459,9 +490,13 @@ struct FnGesture {
         } catch { cancel(); show(error.localizedDescription,"Fn !") }
     }
     @objc func stop() { stop(returnToOrigin:false) }
-    private func stop(returnToOrigin:Bool) {
+    private func stop(returnToOrigin:Bool,reason:String="Остановлено вручную") {
         guard let r = recorder else { return }
-        limit?.invalidate(); limit = nil; r.stop(); recorder = nil; busy = true
+        limit?.invalidate(); limit = nil; r.stop(); recorder = nil; busy = true;closeMeter()
+        let gate=SpeechModel.current == .tiny ? "Tiny" : UserDefaults.standard.bool(forKey:"useSilero") ? "Silero" : "без фильтра"
+        lastLevel.title=r.summary+" · "+gate
+        lastStop.title=r.error ? "Ошибка преобразования звука" : reason
+        for item in lastLevel.menu?.items.suffix(3) ?? [] {item.isHidden=false}
         // Release panel focus before resolving the remembered destination.
         hidePanel()
         clipboardAtStop = NSPasteboard.general.changeCount
@@ -470,6 +505,8 @@ struct FnGesture {
         speech.finish { result in
             DispatchQueue.main.async {
                 let recovered = self.partial
+                if case .failure = result {self.lastStop.title += " · ошибка распознавания"}
+                else if (try? result.get())?.isEmpty==true {self.lastStop.title += " · нет текста"}
                 self.busy = false; self.partial = ""
                 if self.directActive {
                     self.directActive=false
@@ -478,6 +515,7 @@ struct FnGesture {
                     self.lastText=final.isEmpty ? recovered : final
                     guard !bad, !self.directFailed, !final.isEmpty, self.destination?.direct(final,final:true)==true else {
                         let reason=self.destination?.interruption ?? "Ввод остановлен"
+                        if !self.lastText.isEmpty && !self.lastStop.title.contains(reason) {self.lastStop.title += " · "+reason}
                         self.show(self.lastText.isEmpty ? "Речь не распознана" : reason+" · проверьте текст · копия в меню", "Fn !");return
                     }
                     if self.destination?.needsReview==true {self.show("Есть уточнения · итог в меню Fn²", "Fn !")}
@@ -570,13 +608,13 @@ struct FnGesture {
     }
     @objc func cancel() {
         guard !busy else { return }; generation += 1; limit?.invalidate(); limit = nil
-        recorder?.stop(); recorder = nil; partial = ""; speech.reset(); show("Запись отменена")
+        recorder?.stop(); recorder = nil; closeMeter(); partial = ""; speech.reset(); show("Запись отменена")
     }
     @objc func quit() {
         guard !busy else { show("Дождитесь распознавания", "Fn …"); return }
         NSApp.terminate(nil)
     }
-    func applicationWillTerminate(_ note:Notification) { shortcut.stop(); NSWorkspace.shared.notificationCenter.removeObserver(self); lease?.restore(); recorder?.stop() }
+    func applicationWillTerminate(_ note:Notification) { shortcut.stop(); NSWorkspace.shared.notificationCenter.removeObserver(self); lease?.restore(); recorder?.stop(); closeMeter() }
 }
 signal(SIGPIPE,SIG_IGN)
 if CommandLine.arguments.contains("--focus-test") {
@@ -588,9 +626,9 @@ if CommandLine.arguments.contains("--focus-test") {
         _ = NSApplication.shared
         let voice = Voice(); voice.setupMenu()
         let items = voice.icon.menu!.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Способ ввода", "Модель", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Поговорить с Никитой…", "Выйти"])
+        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Способ ввода", "Модель", "Микрофон", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Поговорить с Никитой…", "Выйти"])
         print("Menu:",items)
-        Manuscript.check(); DictationPanel.check(voice)
+        Manuscript.check(); DictationPanel.check(voice); Deck.check()
     }
 } else if CommandLine.arguments.count == 3 && ["--test","--live-test","--native-test","--native-live-test"].contains(CommandLine.arguments[1]) {
     UserDefaults.standard.setVolatileDomain(["speechModel":ProcessInfo.processInfo.environment["FN_TEST_MODEL"] ?? "giga","useTiny":ProcessInfo.processInfo.environment["FN_TEST_MODEL"]=="tiny"],forName:UserDefaults.argumentDomain)
