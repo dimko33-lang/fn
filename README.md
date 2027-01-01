@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 28)](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) · [Скачать для Windows (Alpha 7)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.8.3-alpha.17/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 28)](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) · [Скачать для Windows (Alpha 7)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.9.0-alpha.18/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -58,13 +58,13 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.8.3-alpha.17/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка GigaAM v4 или TinyASR. Выбор модели — прямо на клавиатуре слева вверху.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.9.0-alpha.18/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка GigaAM v4 или TinyASR. Выбор модели — прямо на клавиатуре слева вверху.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
 | macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.5.5 Preview 28](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.6 Alpha 7](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) |
-| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.8.3 Alpha 17](https://github.com/dimko33-lang/fn/releases/download/android-v0.8.3-alpha.17/fn-android-arm64.apk) |
+| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.9.0 Alpha 18](https://github.com/dimko33-lang/fn/releases/download/android-v0.9.0-alpha.18/fn-android-arm64.apk) |
 
 ## Обновления
 
@@ -108,6 +108,10 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
 
+## Android 0.9.0 · Можно потише?
+
+Можно. Нажми волну с плюсом рядом с круговой стрелкой. Голубой фон — усиление включено. Ещё одно касание — обычный звук. А шестерёнка открывает настройки Fn² прямо с клавиатуры.
+
 ## Android 0.8.3 · Семнадцать и девять
 
 Собираем клавиатуру под Android 17. Минимум оставили прежним — Android 9, ARM64. В «Почему закрывалась Fn²?» теперь можно отличить нехватку памяти на устройстве от превышения лимита самого приложения, если Android сохранил причину.
@@ -126,7 +130,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 ## Android 0.6.1 · Чат и обновления
 
-Сразу после Giga и Tiny — две иконки. Облачко с тремя точками открывает чат с Никитой в LightRoom, круговая стрелка — [обновления](android/README.md). Коснись для действия, задержи палец для подсказки. Микрофон по-прежнему справа.
+Сразу после Giga и Tiny — чат и обновления. Облачко с тремя точками открывает чат с Никитой в LightRoom, круговая стрелка — [обновления](android/README.md). Коснись для действия, задержи палец для подсказки. Микрофон по-прежнему справа.
 
 ## Mac 3.5.5 · Windows 3.5.1 · Android 0.5.1 — Поговорить с Никитой…
 
