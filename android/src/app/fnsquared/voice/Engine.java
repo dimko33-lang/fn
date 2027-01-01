@@ -3,7 +3,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import org.json.*;
 
-final class Engine {
+final class Engine extends Recognizer {
     static { System.loadLibrary("fnvoice"); }
     private static native long load(String asr,String vad,String par);
     private static native long start(long model);

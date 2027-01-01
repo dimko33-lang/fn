@@ -31,9 +31,9 @@ public final class MainActivity extends Activity {
         button("3   Выбрать Fn²",v->manager.showInputMethodPicker());
         label("Проверка",20,0xff97f0ce);
         EditText test=new EditText(this);test.setHint("Коснитесь здесь и нажмите на микрофон");test.setMinLines(3);test.setGravity(Gravity.TOP);test.setSaveEnabled(false);box.addView(test);
-        label("Когда появится оранжевый круг с квадратом, говорите. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
+        label("Слева над буквами выберите Giga или Tiny. Подсветка показывает активную модель. Дождитесь загрузки, нажмите микрофон и говорите, когда появится оранжевый круг с квадратом. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
         button("Настройки приложения",v->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));
-        label("Fn²  0.4.0  ·  AOSP SoftKeyboard + TinyASR  ·  ARM64",13,0xff97f0ce);refresh();
+        label("Fn²  0.5.0  ·  GigaAM v4 + TinyASR  ·  ARM64",13,0xff97f0ce);refresh();
     }
     private void refresh(){
         mic.setText(checkSelfPermission(RECORD_AUDIO)==0?"✓   Микрофон разрешён":"1   Разрешить микрофон");

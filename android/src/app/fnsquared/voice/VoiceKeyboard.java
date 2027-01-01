@@ -16,16 +16,51 @@ import static android.Manifest.permission.RECORD_AUDIO;
 public final class VoiceKeyboard extends InputMethodService {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private Engine engine;
+    // Native models are owned exclusively by the serial worker.
+    private Recognizer engine;
+    private Button gigaKey,tinyKey;
+    private boolean giga,switching,destroyed;
+    @Override public void onCreate(){
+        super.onCreate();giga=getSharedPreferences("mode",0).getBoolean("giga",false);
+    }
+    private void style(Button key,boolean active,String label){
+        GradientDrawable cap=new GradientDrawable();cap.setCornerRadius(dp(18));
+        cap.setColor(active?0xffb5caff:0xff414148);
+        key.setBackground(new InsetDrawable(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),cap,null),dp(2),dp(8),dp(2),dp(8)));
+        key.setTextColor(active?0xff102245:0xffdedee6);key.setSelected(active);
+        key.setText(active && switching?"…":label);
+        key.setEnabled(!switching && run==null);
+    }
+    private void modelsUI(){style(gigaKey,giga,"Giga");style(tinyKey,!giga,"Tiny");}
+    private void select(boolean next){
+        if(run!=null || switching || next==giga || destroyed)return;
+        switching=true;giga=next;idle();
+        worker.execute(()->{
+            try{
+                openModel(next);engine.reset();
+                ui.post(()->{if(!destroyed){switching=false;getSharedPreferences("mode",0).edit().putBoolean("giga",next).apply();idle();}});
+            }catch(Exception|LinkageError failure){
+                releaseModel();
+                ui.post(()->{if(!destroyed){switching=false;giga=!next;idle();hint("Модель не загрузилась. Проверьте свободное место.");}});
+            }
+        });
+    }
+    private void releaseModel(){if(engine!=null){engine.close();engine=null;}}
+    private void openModel(boolean useGiga) throws IOException {
+        if(engine!=null && (engine instanceof Giga)!=useGiga)releaseModel();
+        if(engine==null)engine=useGiga?new Giga():new Engine();
+        engine.open(models(useGiga));
+    }
     private Typing typing;
     private ImageButton mic;
     private boolean allowed;
     private Run run;
     private static final class Run {
         final InputConnection field;
+        final boolean giga;
         volatile boolean stop,cancel;
         String shown="",prefix="";
-        Run(InputConnection f){field=f;}
+        Run(InputConnection f,boolean g){field=f;giga=g;}
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private void action(int image,String name,int color,boolean enabled){
@@ -61,6 +96,8 @@ public final class VoiceKeyboard extends InputMethodService {
         box.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.post(()->fitNavigation(v)));
         getLayoutInflater().inflate(R.layout.toolbar,box,true);
         mic=box.findViewById(R.id.mic);mic.setOnClickListener(v->toggle());
+        gigaKey=box.findViewById(R.id.giga);tinyKey=box.findViewById(R.id.tiny);
+        gigaKey.setOnClickListener(v->select(true));tinyKey.setOnClickListener(v->select(false));
         KeySurface keys=(KeySurface)getLayoutInflater().inflate(R.layout.keys,box,false);
         typing=new Typing(this,keys,getMaxWidth()-2*edge);
         box.addView(keys,new LinearLayout.LayoutParams(-1,keys.getKeyboard().getHeight()));
@@ -76,11 +113,11 @@ public final class VoiceKeyboard extends InputMethodService {
     @Override public void onFinishInputView(boolean finishing){cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
     @Override public void onFinishInput(){cancel();super.onFinishInput();}
     @Override public void onWindowHidden(){cancel();super.onWindowHidden();}
-    @Override public void onDestroy(){cancel();worker.execute(()->{if(engine!=null)engine.close();});worker.shutdown();super.onDestroy();}
+    @Override public void onDestroy(){destroyed=true;cancel();worker.execute(this::releaseModel);worker.shutdown();super.onDestroy();}
     private void idle(){
         if(mic==null)return;
-        mic.setKeepScreenOn(false);
-        action(R.drawable.microphone,checkSelfPermission(RECORD_AUDIO)==0?"Говорить":"Разрешить микрофон",0xff44444b,allowed);
+        mic.setKeepScreenOn(false);modelsUI();
+        action(R.drawable.microphone,checkSelfPermission(RECORD_AUDIO)==0?"Говорить":"Разрешить микрофон",0xff44444b,allowed && !switching);
     }
     boolean prepareTyping(){
         if(run==null)return true;
@@ -96,7 +133,7 @@ public final class VoiceKeyboard extends InputMethodService {
         }
     }
     private void toggle(){
-        if(!allowed)return;
+        if(!allowed || switching || destroyed)return;
         if(run!=null){
             run.stop=true;action(R.drawable.stop,"Завершаю",0xff8792a6,false);return;
         }
@@ -104,7 +141,7 @@ public final class VoiceKeyboard extends InputMethodService {
         InputConnection field=getCurrentInputConnection();if(field==null || !safe(getCurrentInputEditorInfo()))return;
         CharSequence selected=field.getSelectedText(0);
         if(selected!=null && selected.length()>0){hint("Снимите выделение и поставьте курсор");return;}
-        Run r=new Run(field);run=r;
+        Run r=new Run(field,giga);run=r;modelsUI();
         CharSequence before=field.getTextBeforeCursor(1,0);
         if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";
         action(R.drawable.microphone,"Подготовка",0xff526586,true);mic.setKeepScreenOn(true);
@@ -130,9 +167,10 @@ public final class VoiceKeyboard extends InputMethodService {
         Run r=run;
         if(r!=null && (ns!=ne || (!r.shown.isEmpty() && (end<0 || ne!=end)))){cancel();idle();}
     }
-    private File models() throws IOException {
-        File dir=new File(getNoBackupFilesDir(),"tiny-v1");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
-        for(String name:new String[]{"en-ru-uk.tzf","silero_vad.onnx","tinypar.tpar"}){
+    private File models(boolean useGiga) throws IOException {
+        File dir=new File(getNoBackupFilesDir(),useGiga?"giga-v4-int8-1":"tiny-v1");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
+        String[] files=useGiga?new String[]{"frontend.onnx","step.onnx","decoder.onnx","joint.onnx","pieces.txt"}:new String[]{"en-ru-uk.tzf","silero_vad.onnx","tinypar.tpar"};
+        for(String name:files){
             File out=new File(dir,name);if(out.isFile())continue;
             File tmp=new File(dir,name+".tmp");
             try(InputStream in=getAssets().open(name);FileOutputStream stream=new FileOutputStream(tmp)){
@@ -143,9 +181,9 @@ public final class VoiceKeyboard extends InputMethodService {
         return dir;
     }
     private void record(Run r){
-        AudioRecord audio=null;String error="Не удалось открыть TinyASR";
+        AudioRecord audio=null;String error=r.giga?"Не удалось открыть GigaAM":"Не удалось открыть TinyASR";
         try{
-            if(engine==null)engine=new Engine();engine.open(models());if(r.cancel)return;
+            openModel(r.giga);if(r.cancel)return;
             error="Микрофон недоступен · проверьте разрешение";
             int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IOException();
@@ -153,6 +191,7 @@ public final class VoiceKeyboard extends InputMethodService {
             if(r.cancel || r.stop){ui.post(()->deliver(r,"",true));return;}
             audio.startRecording();if(audio.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
             ui.post(()->{if(valid(r)&&!r.stop)action(R.drawable.stop,"Стоп",0xffff987f,true);});
+            error="Ошибка распознавания · попробуйте другую модель";
             short[] samples=new short[1600];long deadline=SystemClock.elapsedRealtime()+180000;
             while(!r.cancel&&!r.stop&&SystemClock.elapsedRealtime()<deadline){
                 int n=audio.read(samples,0,samples.length);if(n<=0)throw new IOException();

@@ -6,9 +6,11 @@ import xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 a='{http://schemas.android.com/apk/res/android}'
 bar=ET.parse(root/'res/layout/toolbar.xml').getroot()
-assert len(bar)==1 and bar[0].get(a+'id')=='@+id/mic'
-assert 'right' in bar[0].get(a+'layout_gravity')
-assert bar[0].get(a+'layout_width')=='48dp'
+assert len(bar)==2 and bar[1].get(a+'id')=='@+id/mic'
+assert 'right' in bar[1].get(a+'layout_gravity')
+assert bar[1].get(a+'layout_width')=='48dp'
+assert 'left' in bar[0].get(a+'layout_gravity')
+assert [b.get(a+'text') for b in bar[0]]==['Giga','Tiny']
 
 def dim(path,name):
     node=ET.parse(root/'res'/path).find(f"dimen[@name='{name}']")
