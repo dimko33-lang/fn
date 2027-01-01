@@ -1,64 +1,68 @@
 {
-  "build": 21,
-  "version": "0.10.2",
-  "tag": "android-v0.10.2-alpha.21",
-  "sha256": "5f3a8ca1a2e6c07101c92a8ae44408173697f123de2d1a84090cababf7934343",
+  "build": 22,
+  "version": "0.11.0",
+  "tag": "android-v0.11.0-alpha.22",
+  "sha256": "756f1e1d38937fcfbd99b26cb5301439754cd20aea4a99ea044956fe7bf9df4f",
   "patches": {
-    "20": {
-      "size": 62758,
-      "sha256": "80de18803629deb73084e17d6e87ecbc6db14a8be4ffea57ff0d0a46499262b4"
-    },
-    "19": {
-      "size": 62760,
-      "sha256": "c38a09b7151075f5cb7a83858a8a15a437be39d4b558a9c67be9b5dfaa93eb4f"
-    },
-    "18": {
-      "size": 5813010,
-      "sha256": "7fab3592b76f6f38eb67084f7025d684005aa0d3c088cba4bb88d9aec0d4cd4f"
-    },
-    "17": {
-      "size": 5814410,
-      "sha256": "1e7189fe355abd09d30600720557ece86f4d0baaa57bd4aeb6cb1756ba554bef"
-    },
-    "16": {
-      "size": 5814410,
-      "sha256": "9ff1e750f73f1e0d062effbf945a606259a309e698513c8c21e0269394826131"
-    },
-    "15": {
-      "size": 5814410,
-      "sha256": "f35c5a5b54e3d4fd9f5fa8ba2af75af60b78c26bc3029232683e7d252c772c05"
-    },
-    "14": {
-      "size": 5814410,
-      "sha256": "e3953162e43341bc5cbbb36df8bcbedb131edc28d7ae025d59683dd7eb2d73e7"
-    },
-    "13": {
-      "size": 5814411,
-      "sha256": "4bd8eeedfec1aa0e272ec9c05d52403d4ffc7c7e52eb1201f355bcf738474f14"
-    },
-    "12": {
-      "size": 5814411,
-      "sha256": "b630203dcdd374e60243911356e8941357210fe1c074f14c37ee64de03a5b8a5"
-    },
-    "11": {
-      "size": 5814411,
-      "sha256": "ac06083cb53dcd8a237a6e181cfdc0dfee1c1b74bc676ad35ee3669a07339e21"
-    },
-    "10": {
-      "size": 5814415,
-      "sha256": "69c16a696fe355fe0b5bdbdc3570944d78468e3905d790e9e4d80ea6c28d30cf"
-    },
-    "9": {
-      "size": 5814412,
-      "sha256": "6b38d8be29a12f1ba00eaab29925ea8d2c1f6a84fb5f2c0b015768c2e08794db"
+    "7": {
+      "size": 6638510,
+      "sha256": "d14676dcc690dcfc98b7d9180c307e729ad38d6c2a3d1439c1264edfb3e121d2"
     },
     "8": {
-      "size": 5814410,
-      "sha256": "9bffd310365958d3f185bfa487de596ad4b0cdbec0025e33c6dca17a9846413f"
+      "size": 5813387,
+      "sha256": "8e3c63c0aaf30fdee4804183b3c5c63b53f0d6695635f61a8bb37f9993f736d2"
     },
-    "7": {
-      "size": 6639541,
-      "sha256": "fa6d724b9f3f2167abae40a8d0ae51766e415c5760664749a641bc41d5b5b040"
+    "9": {
+      "size": 5813387,
+      "sha256": "763d9aabcb4755e618ad1fb8ab5c31494449057ae4f1d457b2e341e0b6de04bb"
+    },
+    "10": {
+      "size": 5813386,
+      "sha256": "7bd59343900252526c0a1921b52418623d39013bc4bcf90514d22a014dacf1fa"
+    },
+    "11": {
+      "size": 5813388,
+      "sha256": "cbfd0be46f58c63845d41e21bf1614164c1854f39a34c7551e657d253a35ad03"
+    },
+    "12": {
+      "size": 5813388,
+      "sha256": "1fe42bb9a05be733e184ac3b22679c90ff8a6b286a3c9cdf91a845ebe5e01004"
+    },
+    "13": {
+      "size": 5813388,
+      "sha256": "56559def038db211b0e339fc4e319b39dbe3e47027c98f0168b28cfd93140cf4"
+    },
+    "14": {
+      "size": 5813387,
+      "sha256": "3930242f0a4bfa8cccfd8f4ccb11b730dd094e634db61f145234de1677ebb118"
+    },
+    "15": {
+      "size": 5813384,
+      "sha256": "a8fe470db4ce4cf73bf8ebd04868ef6184e95b69a55794bd1cd5e4dc36b8d789"
+    },
+    "16": {
+      "size": 5813387,
+      "sha256": "04e9aeb9ba09317a971828809fa0067d73195275b649adb53e78bbbed0731259"
+    },
+    "17": {
+      "size": 5813384,
+      "sha256": "3a185dcd12288d251267b7af7e96aade776cb6fa0e195a82925c9aa8de4c210a"
+    },
+    "18": {
+      "size": 5813384,
+      "sha256": "bc7d22ff36baea40488f1ab2a115f1f17494af7305f4551c17d83ace0ce18a9a"
+    },
+    "19": {
+      "size": 63137,
+      "sha256": "0fbb51cd5bd4739512f6c39838b3ec1528e396960029b567cc79fe30e4d60a26"
+    },
+    "20": {
+      "size": 63138,
+      "sha256": "760801a9c88af71c827bca640cf2fbb2c16298e49ccbc93921ab383a13872630"
+    },
+    "21": {
+      "size": 63138,
+      "sha256": "9fbf1828fab1963caf9b7a57d68177bb15ec0e21aff29b8378b257e300382df5"
     }
   },
   "size": 214417051,
