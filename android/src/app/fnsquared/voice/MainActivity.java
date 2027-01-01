@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
         enable=button("",v->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         button("3   Выбрать Fn²",v->manager.showInputMethodPicker());
         button("Проверить обновления · установлена "+Links.version(this),v->Links.updates(this));
-        label("На клавиатуре: 🐿️ — поговорить с Никитой в Telegram, ↻ — проверить обновления.",16,0xffc7cfdf);
+        label("Рядом с Tiny: значок чата — поговорить с Никитой в Telegram, круговая стрелка — проверить обновления. Удерживайте значок для подсказки.",16,0xffc7cfdf);
         label("Проверка",20,0xff97f0ce);
         EditText test=new EditText(this);test.setHint("Коснитесь здесь и нажмите на микрофон");test.setMinLines(3);test.setGravity(Gravity.TOP);test.setSaveEnabled(false);box.addView(test);
         label("Слева над буквами выберите Giga или Tiny. Подсветка показывает активную модель. Дождитесь загрузки, нажмите микрофон и говорите, когда появится оранжевый круг с квадратом. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);

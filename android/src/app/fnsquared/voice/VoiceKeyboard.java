@@ -31,11 +31,11 @@ public final class VoiceKeyboard extends InputMethodService {
         key.setText(active && switching?"…":label);
         key.setEnabled(!switching && run==null);
     }
-    private Button squirrel,updatesKey;
+    private ImageButton chatKey,updatesKey;
     private void modelsUI(){
         style(gigaKey,giga,"Giga");style(tinyKey,!giga,"Tiny");
         boolean ready=run==null && !switching && !destroyed;
-        for(Button key:new Button[]{squirrel,updatesKey}){key.setEnabled(ready);key.setAlpha(ready?1f:0.4f);}
+        for(ImageButton key:new ImageButton[]{chatKey,updatesKey}){key.setEnabled(ready);key.setAlpha(ready?1f:0.4f);}
     }
     private void openLink(boolean updates){
         if(run!=null || switching || destroyed || !isInputViewShown())return;
@@ -107,8 +107,8 @@ public final class VoiceKeyboard extends InputMethodService {
         mic=box.findViewById(R.id.mic);mic.setOnClickListener(v->toggle());
         gigaKey=box.findViewById(R.id.giga);tinyKey=box.findViewById(R.id.tiny);
         gigaKey.setOnClickListener(v->select(true));tinyKey.setOnClickListener(v->select(false));
-        squirrel=box.findViewById(R.id.squirrel);
-        squirrel.setOnClickListener(v->openLink(false));
+        chatKey=box.findViewById(R.id.chat);
+        chatKey.setOnClickListener(v->openLink(false));
         updatesKey=box.findViewById(R.id.updates);
         updatesKey.setOnClickListener(v->openLink(true));
         KeySurface keys=(KeySurface)getLayoutInflater().inflate(R.layout.keys,box,false);

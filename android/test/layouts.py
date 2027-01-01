@@ -7,16 +7,21 @@ root=Path(__file__).resolve().parents[1]
 a='{http://schemas.android.com/apk/res/android}'
 bar=ET.parse(root/'res/layout/toolbar.xml').getroot()
 assert bar.tag=='app.fnsquared.voice.Toolbar'
-assert [b.get(a+'id') for b in bar if b.tag!='Space']==['@+id/'+n for n in ('giga','tiny','squirrel','updates','mic')]
+assert [b.get(a+'id') for b in bar]==['@+id/giga','@+id/tiny','@+id/chat','@+id/updates',None,'@+id/mic']
+assert bar[4].tag=='Space' and bar[4].get(a+'layout_weight')=='1'
+for b,icon in zip(bar[2:4],('chat','refresh')):
+    assert b.tag=='ImageButton' and b.get(a+'src')=='@drawable/'+icon
+    assert b.get(a+'tooltipText') and b.get(a+'tooltipText')==b.get(a+'contentDescription')
+    assert b.get(a+'text') is None
+    vector=ET.parse(root/f'res/drawable/{icon}.xml').getroot()
+    assert vector.get(a+'width')==vector.get(a+'height')=='24dp'
 assert bar[-1].get(a+'layout_width')=='48dp'
 assert [b.get(a+'text') for b in bar[:2]]==['Giga','Tiny']
 for width in (220,240,280,300,314,354,405,580,780):
-    key=min(66,(width-144)//2) if width>=240 else (width-48)//4
-    room=width-2*key-48
-    chat=96 if room>=148 else min(48,room//2)
-    update=142 if room>=246 else min(48,room-chat)
-    assert min(chat,update,key)>=42 and chat+update<=room
-    if width>500:assert (chat,update)==(96,142)
+    icon=min(48,(width-48)//4)
+    key=min(66,(width-48-2*icon)//2)
+    assert min(key,icon)>=42 and 2*key+2*icon+48<=width
+    if width>=276:assert (key,icon)==(66,48)
 
 def dim(path,name):
     node=ET.parse(root/'res'/path).find(f"dimen[@name='{name}']")
@@ -49,4 +54,4 @@ for outside in (0,24,63):
     height=header+5*row+padding+outside
     assert abs(height-463)<6 and outside+padding>=62
     print('800×1280 estimate:',height,'px including navigation;',outside,'px already reserved')
-print('PASS: 4 layouts, 8 widths, one microphone, separate digit row')
+print('PASS: 4 layouts, 8 widths, 9 toolbar widths, chat and refresh icons with tooltips')
