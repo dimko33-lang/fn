@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 30)](https://github.com/dimko33-lang/fn/releases/download/v3.6.1-preview.30/fn-macos-universal.zip) · [Скачать для Windows (Alpha 8)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.7-alpha.8/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 31)](https://github.com/dimko33-lang/fn/releases/download/v3.7-preview.31/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -62,8 +62,8 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
-| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.6.1 Preview 30](https://github.com/dimko33-lang/fn/releases/download/v3.6.1-preview.30/fn-macos-universal.zip) |
-| Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.7 Alpha 8](https://github.com/dimko33-lang/fn/releases/download/windows-v3.7-alpha.8/fn-windows-x64.zip) |
+| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.7 Preview 31](https://github.com/dimko33-lang/fn/releases/download/v3.7-preview.31/fn-macos-universal.zip) |
+| Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.8 Alpha 9](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) |
 | Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.10.0 Alpha 19](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-android-arm64.apk) |
 
 ## Обновления
@@ -107,6 +107,14 @@ Fn² — инструмент для тех, кто хочет успевать 
 Если другая программа диктовки тоже использует Fn, на время работы с Fn² закройте её. Удалять ничего не нужно.
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
+
+## Mac 3.7 · Windows 3.8 · Ещё один слушатель
+
+На одной и той же записи Giga услышала «гидхаб», Dev написала GitHub, а NVIDIA предложила «Гитхап». Больше голосов — не всегда больше правды. )))
+
+**Fn² → Модель → Скачать NVIDIA Nemotron**. Это экспериментальная многоязычная модель с подсказкой русского языка. Работает на процессоре, видеокарта NVIDIA не нужна. Пакет в 790 МБ скачивается только по желанию. После загрузки выберите Nemotron в том же меню. На Android пока остаются Giga, Tiny, Dev и Multi.
+
+В репозитории появился и [инструмент для сравнения моделей на одной записи](models/README.md#сравнение-на-своей-записи). Он работает локально, без микрофона и без отправки текста.
 
 ## Mac 3.6.1 · Telegram, ты здесь?
 
