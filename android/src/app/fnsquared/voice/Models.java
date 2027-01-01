@@ -35,7 +35,7 @@ public final class Models extends Activity {
         box.setPadding(dp(20),dp(12),dp(20),dp(20));scroll.addView(box);setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         text("Fn²   /   Модели",25);
-        text("На клавиатуре слева — выбранная Giga, Dev или Multi. Рядом всегда доступна Tiny. Выбор действует при следующем открытии клавиатуры.",16);
+        text("Выберите модель здесь. Её название появится рядом с шестерёнкой при следующем открытии клавиатуры.",16);
         giga=button("",()->choose("Giga"));text("Обычная диктовка на русском и английском.",15);
         dev=button("",()->choose("Dev"));text("Для ИТ-терминов в русской речи: GitHub, Python, MacBook. Встроенное дополнение alesha-pro, ONNX: Valeriy-P. Не изменяет обычную Giga.",15);
         tiny=button("",()->choose("Tiny"));text("Лёгкая модель Telegram. В Fn² настроена на русский язык.",15);

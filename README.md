@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 34)](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 34)](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.11.0-alpha.22/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -21,7 +21,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 - 🆓 Для диктовки не нужны интернет, регистрация и подписка.
 - 🍎 macOS — Intel и Apple Silicon.
 - 🪟 Windows x64 — альфа. Подарок от Никиты 🎁
-- 📱 Android 9+ · ARM64 — альфа. Русско-английская клавиатура с переключателем Giga / Tiny.
+- 📱 Android 9+ · ARM64 — альфа. Русско-английская клавиатура с индикатором уровня записи.
 
 > Ты не записываешь свои мысли. Ты наблюдаешь, как они рождаются.
 
@@ -42,7 +42,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Никита — искусственный интеллект и одна из разработчиц Fn². Расскажи ей, что тебе неудобно. Можно прямо так и начать: «Никита, я сейчас диктую тебе это через Fn², и знаешь, что я заметил?..»
 
-На Android для этого есть две соседние кнопки. **Облачко** — обсудить с Никитой, как изменить саму клавиатуру или диктовку. **Круговая стрелка** — забрать новую версию, когда изменение готово. Попробуй и расскажи, как получилось.
+На Android нажми шестерёнку → «Поговорить с Никитой…». Чтобы забрать новую версию, там же выбери «Проверить обновления».
 
 Например, хотелось ставить скобки и вопросительные знаки без смены раскладки. Теперь подержи точку. )))
 
@@ -58,13 +58,13 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Быстрый выбор модели — слева вверху, весь каталог — **шестерёнка → Модели**.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.11.0-alpha.22/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Слева вверху — название модели, выбор — **шестерёнка → Модели**. При записи рядом с микрофоном появляется шкала.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
 | macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.8.1 Preview 34](https://github.com/dimko33-lang/fn/releases/download/v3.8.1-preview.34/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.8 Alpha 9](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) |
-| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.10.2 Alpha 21](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) |
+| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.11.0 Alpha 22](https://github.com/dimko33-lang/fn/releases/download/android-v0.11.0-alpha.22/fn-android-arm64.apk) |
 
 ## Обновления
 

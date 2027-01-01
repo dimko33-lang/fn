@@ -12,7 +12,7 @@ public final class MainActivity extends Activity {
     private Button mic,enable;
     private Switch gain;
     private final SharedPreferences.OnSharedPreferenceChangeListener gainListener=(prefs,key)->{
-        if(MicInput.KEY.equals(key))gain.setChecked(prefs.getBoolean(key,false));
+        if(MicInput.KEY.equals(key))gain.setChecked(prefs.getBoolean(key,true));
     };
     private InputMethodManager manager;
     private LinearLayout box;
@@ -32,12 +32,12 @@ public final class MainActivity extends Activity {
         button("Модели · Giga, Tiny, Dev, Multi",v->startActivity(new Intent(this,Models.class)));
         SharedPreferences prefs=getSharedPreferences("mode",0);
         gain=new Switch(this);gain.setText(R.string.gain_hint);gain.setTextSize(18);gain.setMinHeight(dp(54));
-        gain.setChecked(prefs.getBoolean(MicInput.KEY,false));
+        gain.setChecked(prefs.getBoolean(MicInput.KEY,true));
         gain.setOnCheckedChangeListener((button,enabled)->{
-            if(enabled!=prefs.getBoolean(MicInput.KEY,false))prefs.edit().putBoolean(MicInput.KEY,enabled).apply();
+            if(enabled!=prefs.getBoolean(MicInput.KEY,true))prefs.edit().putBoolean(MicInput.KEY,enabled).apply();
         });
         box.addView(gain);
-        label("Волна с плюсом на клавиатуре включает то же усиление до +12 дБ. Голубой фон — включено. Усиливается и голос, и окружающий звук.",16,0xffc7cfdf);
+        label("До +12 дБ. Усиливается и голос, и окружающий звук. Если шкала часто краснеет, попробуйте отключить усиление. Красная черта под шкалой отмечает предел.",16,0xffc7cfdf);
         label("Клавиатура и голос",20,0xff97f0ce);
         label("Печатайте на русском и английском или нажмите на микрофон справа вверху для диктовки на русском. Цифры — над буквами, кавычки — на ?123. На обеих страницах знаков кнопка слева в третьем ряду меняет страницу, 1234 открывает цифровой блок. Удерживайте запятую для «ёлочек», тире и эмодзи. Удержите точку и отпустите для запятой или проведите пальцем к нужному знаку. Удерживайте е для ё, ь для ъ. Звук обрабатывается на устройстве, без интернета и записи в файл.",17,0xffe6edf7);
         mic=button("",v->{if(checkSelfPermission(RECORD_AUDIO)!=0)requestPermissions(new String[]{RECORD_AUDIO},1);});
@@ -45,10 +45,10 @@ public final class MainActivity extends Activity {
         button("3   Выбрать Fn²",v->manager.showInputMethodPicker());
         button("Проверить обновления · установлена "+Links.version(this),v->Links.updates(this));
         label("Как изменить Fn²",20,0xff97f0ce);
-        label("Нажмите облачко рядом с Tiny и расскажите Никите в Telegram, что вам неудобно в клавиатуре или диктовке. Например: «Хочу ставить скобки, не меняя раскладку». Так появилась панель знаков под точкой. Когда выйдет новая версия, нажмите круговую стрелку и попробуйте изменение.",16,0xffc7cfdf);
+        label("Нажмите «Поговорить с Никитой…» ниже и расскажите в Telegram, что вам неудобно в клавиатуре или диктовке.",16,0xffc7cfdf);
         label("Проверка",20,0xff97f0ce);
         EditText test=new EditText(this);test.setHint("Коснитесь здесь и нажмите на микрофон");test.setMinLines(3);test.setGravity(Gravity.TOP);test.setSaveEnabled(false);box.addView(test);
-        label("Слева над буквами выберите Giga, Dev или Multi, справа от неё — Tiny. Настроить первую кнопку можно в разделе «Модели». Подсветка показывает активную модель. Модель готовится при открытии клавиатуры. Можно сразу нажать микрофон. Голубой круг с квадратом — подготовка, оранжевый — говорите. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
+        label("Выберите модель в разделе «Модели». Её название видно рядом с шестерёнкой. Во время записи слева от микрофона появляется шкала уровня. Модель готовится при открытии клавиатуры. Можно сразу нажать микрофон. Голубой круг с квадратом — подготовка, оранжевый — говорите. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
         if(android.os.Build.VERSION.SDK_INT>=30)button("Почему закрывалась Fn²?",v->showExits());
         button("Настройки приложения",v->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));
         button("Поговорить с Никитой…",v->Links.chat(this));
@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart(){
         super.onStart();SharedPreferences prefs=getSharedPreferences("mode",0);
         prefs.registerOnSharedPreferenceChangeListener(gainListener);
-        gain.setChecked(prefs.getBoolean(MicInput.KEY,false));
+        gain.setChecked(prefs.getBoolean(MicInput.KEY,true));
     }
     @Override protected void onStop(){
         getSharedPreferences("mode",0).unregisterOnSharedPreferenceChangeListener(gainListener);

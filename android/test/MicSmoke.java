@@ -11,13 +11,15 @@ public final class MicSmoke {
             }
             System.out.write(data);return;
         }
-        short[] s={0,-1,1,7000,-7000,9000};m.apply(s,5);
+        assert MicInput.segments(0)==0 && MicInput.segments(16000)==36 && MicInput.segments(17000)==37 && MicInput.segments(32768)==40;
+        short[] s={0,-1,1,7000,-7000,9000};assert MicInput.peak(s,5)==7000;
+        int p=m.apply(s,5);assert p==28000;
         assert java.util.Arrays.equals(s,new short[]{0,-4,4,28000,-28000,9000});
         s=new short[]{-32768,32767,500};m.apply(s,3);assert s[0]==-32768&&s[1]==32767&&s[2]==500;
         Random r=new Random(42);int total=0;
         for(int i=0;i<5000;i++){
             int n=1+r.nextInt(1600),a=1+r.nextInt(32768);short[] x=new short[n];for(int j=0;j<n;j++)x[j]=(short)(r.nextInt(2*a)-a);
-            short[] y=x.clone();m.apply(y,n);total+=n;
+            short[] y=x.clone();int level=m.apply(y,n);assert level==MicInput.peak(y,n);total+=n;
             for(int j=0;j<n;j++){int u=x[j],v=y[j];assert Integer.signum(u)==Integer.signum(v);assert Math.abs(v)>=Math.abs(u)&&Math.abs(v)<=Math.abs(u)*4;}
         }
         System.out.println("PASS: "+total+" samples, full scale, silence, short reads, no inversion/clipping");
