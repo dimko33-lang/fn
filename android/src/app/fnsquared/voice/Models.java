@@ -53,10 +53,13 @@ public final class Models extends Activity {
         return "Dev".equals(v)?v:"Giga";
     }
     private void choose(String model){
+        select(this,model);status="Выбрано: "+model;refresh();
+    }
+    static void select(Context context,String model){
         boolean useGiga=!model.equals("Tiny");
-        SharedPreferences.Editor edit=prefs.edit().putBoolean("giga",useGiga);
+        SharedPreferences.Editor edit=context.getSharedPreferences("mode",0).edit().putBoolean("giga",useGiga);
         if(useGiga)edit.putString(PRIMARY,model);
-        edit.apply();status="Выбрано: "+model;refresh();
+        edit.apply();
     }
     private void refresh(){
         ui.removeCallbacks(tick);

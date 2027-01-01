@@ -43,12 +43,40 @@ public final class VoiceKeyboard extends InputMethodService {
     private void refreshGain(){
         boosted=getSharedPreferences("mode",0).getBoolean(MicInput.KEY,true);
     }
-    private void settings(){
-        if(dismissMarks() || run!=null || destroyed || !isInputViewShown())return;
-        startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    private PopupMenu panel;
+    private void closePanel(){if(panel!=null)panel.dismiss();}
+    private void settings(View anchor){
+        dismissMarks();
+        if(run!=null || destroyed || !anchor.isAttachedToWindow())return;
+        closePanel();
+        // Stay in the IME window: some devices silently block activity launches.
+        PopupMenu popup=new PopupMenu(this,anchor);
+        Menu menu=popup.getMenu();
+        String active=giga?primary:"Tiny";
+        for(String name:new String[]{"Giga","Dev","Tiny","Multi"}){
+            if(name.equals("Multi") && !MultiPack.installed(getNoBackupFilesDir()))continue;
+            menu.add(1,Menu.NONE,Menu.NONE,name).setCheckable(true).setChecked(name.equals(active))
+                .setOnMenuItemClickListener(item->{
+                    if(run==null && !destroyed){
+                        Models.select(this,name);syncSelection();modelsUI();warm();
+                    }
+                    return true;
+                });
+        }
+        menu.add(R.string.gain_hint).setCheckable(true).setChecked(boosted).setOnMenuItemClickListener(item->{
+            getSharedPreferences("mode",0).edit().putBoolean(MicInput.KEY,!boosted).apply();return true;
+        });
+        menu.add("Все настройки Fn²…").setOnMenuItemClickListener(item->{
+            try{startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));}
+            catch(android.content.ActivityNotFoundException|SecurityException ex){hint("Откройте Fn² из списка приложений");}
+            return true;
+        });
+        popup.setOnDismissListener(p->{if(panel==p)panel=null;});
+        panel=popup;popup.show();
     }
     private void modelsUI(){
-        modelLabel.setText(giga?primary:"Tiny");
+        modelLabel.setText((giga?primary:"Tiny")+" ▾");
+        modelLabel.setEnabled(run==null && !destroyed);
         boolean ready=run==null && !destroyed;
         settingsKey.setEnabled(ready);settingsKey.setAlpha(ready?1f:0.4f);
     }
@@ -138,7 +166,8 @@ public final class VoiceKeyboard extends InputMethodService {
         mic=box.findViewById(R.id.mic);mic.setOnClickListener(v->toggle());
         modelLabel=box.findViewById(R.id.model);
         meter=box.findViewById(R.id.meter);
-        settingsKey=box.findViewById(R.id.settings);settingsKey.setOnClickListener(v->settings());
+        settingsKey=box.findViewById(R.id.settings);settingsKey.setOnClickListener(this::settings);
+        modelLabel.setOnClickListener(this::settings);
         refreshGain();
         KeySurface keys=(KeySurface)getLayoutInflater().inflate(R.layout.keys,box,false);
         typing=new Typing(this,keys,getMaxWidth()-2*edge);
@@ -152,9 +181,9 @@ public final class VoiceKeyboard extends InputMethodService {
     }
     @Override public void onStartInput(EditorInfo e,boolean restart){super.onStartInput(e,restart);dismissMarks();cancel();allowed=safe(e);}
     @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);syncSelection();warm();idle();}
-    @Override public void onFinishInputView(boolean finishing){cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
+    @Override public void onFinishInputView(boolean finishing){closePanel();cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
     @Override public void onFinishInput(){dismissMarks();cancel();super.onFinishInput();}
-    @Override public void onWindowHidden(){dismissMarks();cancel();super.onWindowHidden();}
+    @Override public void onWindowHidden(){closePanel();dismissMarks();cancel();super.onWindowHidden();}
     @Override public void onDestroy(){destroyed=true;getSharedPreferences("mode",0).unregisterOnSharedPreferenceChangeListener(gainListener);cancel();worker.execute(this::releaseModel);worker.shutdown();super.onDestroy();}
     private void idle(){
         if(mic==null)return;
