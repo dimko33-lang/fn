@@ -17,53 +17,54 @@ public final class VoiceKeyboard extends InputMethodService {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Engine engine;
-    private TextView status,draftText;
-    private ScrollView draftScroll;
     private Typing typing;
-    boolean prepareTyping(){
-        if(run==null)return true;
-        if(run.preview || run.stop || run.shown.isEmpty())return false;
-        // Keep the visible composition; discard late callbacks before the manual key.
-        cancel();idle();return true;
-    }
     private ImageButton mic;
-    private Button mode;
-    private boolean preview,allowed;
+    private boolean allowed;
     private Run run;
     private static final class Run {
         final InputConnection field;
-        final boolean preview;
         volatile boolean stop,cancel;
-        String shown="",prefix="",draft="";
-        boolean ready;
-        Run(InputConnection f,boolean p){field=f;preview=p;}
+        String shown="",prefix="";
+        Run(InputConnection f){field=f;}
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private void action(int image,String name,int color,boolean enabled){
         GradientDrawable disk=new GradientDrawable();disk.setShape(GradientDrawable.OVAL);disk.setColor(color);
         RippleDrawable press=new RippleDrawable(ColorStateList.valueOf(0x44ffffff),disk,null);
-        mic.setBackground(new InsetDrawable(press,dp(4)));mic.setPadding(0,0,0,0);
-        mic.setImageResource(image);mic.setContentDescription(name);mic.setTooltipText(name);mic.setEnabled(enabled);
+        mic.setBackground(new InsetDrawable(press,dp(6)));mic.setPadding(0,0,0,0);
+        mic.setImageResource(image);mic.setContentDescription(name);mic.setEnabled(enabled);
+        mic.setImageTintList(ColorStateList.valueOf(image==R.drawable.stop?0xff341a16:enabled?0xfff0eff4:0xff88888f));
     }
+    private void hint(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
     @Override public boolean onEvaluateFullscreenMode(){return false;}
+    private void fitNavigation(View box){
+        if(!box.isAttachedToWindow() || box.getHeight()==0)return;
+        WindowInsets insets=box.getRootWindowInsets();
+        int bottom=0;
+        if(insets!=null){
+            bottom=Build.VERSION.SDK_INT>=30 ? insets.getInsets(WindowInsets.Type.navigationBars()).bottom : insets.getStableInsetBottom();
+        }
+        // One UI can draw the IME switcher over the bottom of the window even
+        // with zero reported insets. Subtract space the system already reserved.
+        int[] location=new int[2];box.getLocationOnScreen(location);
+        android.util.DisplayMetrics screen=new android.util.DisplayMetrics();box.getDisplay().getRealMetrics(screen);
+        int outside=Math.max(0,screen.heightPixels-location[1]-box.getHeight());
+        boolean tablet=getResources().getConfiguration().smallestScreenWidthDp>=600;
+        int space=Math.max(0,Math.max(bottom,dp(tablet?48:32))-outside);
+        if(box.getPaddingBottom()!=space)box.setPadding(box.getPaddingLeft(),0,box.getPaddingRight(),space);
+    }
     @Override public View onCreateInputView(){
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setBackgroundColor(0xff10151f);box.setPadding(0,dp(2),0,dp(2));
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setBackgroundColor(0xff29292e);
+        int edge=getResources().getDimensionPixelSize(R.dimen.keyboard_edge);
+        box.setPadding(edge,0,edge,dp(48));
+        box.setOnApplyWindowInsetsListener((v,i)->{v.post(()->fitNavigation(v));return i;});
+        box.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.post(()->fitNavigation(v)));
         getLayoutInflater().inflate(R.layout.toolbar,box,true);
-        status=box.findViewById(R.id.status);mode=box.findViewById(R.id.mode);mic=box.findViewById(R.id.mic);
-        mic.setOnClickListener(v->toggle());
-        mode.setOnClickListener(v->{if(run!=null){cancel();idle();}else{preview=!preview;getSharedPreferences("mode",0).edit().putBoolean("preview",preview).apply();idle();}});
-        android.inputmethodservice.KeyboardView keys=(android.inputmethodservice.KeyboardView)getLayoutInflater().inflate(R.layout.keys,box,false);
-        typing=new Typing(this,keys);
-        // Reserve the same touch area throughout capture and review. A growing
-        // transcript must never resize the IME window or move the controls.
-        FrameLayout surface=new FrameLayout(this);
-        box.addView(surface,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,typing.view.getKeyboard().getHeight()+keys.getPaddingTop()+keys.getPaddingBottom()));
-        surface.addView(keys,new FrameLayout.LayoutParams(-1,-1));
-        draftScroll=new ScrollView(this);draftScroll.setFocusable(false);
-        draftText=new TextView(this);draftText.setTextSize(17);draftText.setTextColor(0xffe6edf7);
-        draftText.setPadding(dp(14),dp(10),dp(14),dp(14));draftScroll.addView(draftText);
-        surface.addView(draftScroll,new FrameLayout.LayoutParams(-1,-1));
-        preview=getSharedPreferences("mode",0).getBoolean("preview",false);idle();return box;
+        mic=box.findViewById(R.id.mic);mic.setOnClickListener(v->toggle());
+        KeySurface keys=(KeySurface)getLayoutInflater().inflate(R.layout.keys,box,false);
+        typing=new Typing(this,keys,getMaxWidth()-2*edge);
+        box.addView(keys,new LinearLayout.LayoutParams(-1,keys.getKeyboard().getHeight()));
+        idle();return box;
     }
     private static boolean safe(EditorInfo e){
         if(e==null || (e.inputType&InputType.TYPE_MASK_CLASS)!=InputType.TYPE_CLASS_TEXT) return false;
@@ -78,85 +79,56 @@ public final class VoiceKeyboard extends InputMethodService {
     @Override public void onDestroy(){cancel();worker.execute(()->{if(engine!=null)engine.close();});worker.shutdown();super.onDestroy();}
     private void idle(){
         if(mic==null)return;
-        if(typing!=null)typing.view.setVisibility(View.VISIBLE);
-        draftScroll.setVisibility(View.GONE);draftText.setText("");draftScroll.scrollTo(0,0);
-        status.scrollTo(0,0);
-        status.setText(!allowed?"Fn² · Без диктовки":preview?"Fn² · Предпросмотр":"Fn² · В поле");
         mic.setKeepScreenOn(false);
-        action(R.drawable.microphone,checkSelfPermission(RECORD_AUDIO)==0?"Говорить":"Разрешить микрофон",allowed?0xff97f0ce:0xff8792a6,allowed);
-        mode.setText(preview?"Сразу в поле":"Предпросмотр");
+        action(R.drawable.microphone,checkSelfPermission(RECORD_AUDIO)==0?"Говорить":"Разрешить микрофон",0xff44444b,allowed);
+    }
+    boolean prepareTyping(){
+        if(run==null)return true;
+        if(run.stop || run.shown.isEmpty())return false;
+        cancel();idle();return true;
     }
     private void cancel(){
         Run r=run;run=null;
         if(r!=null){
             r.cancel=true;
-            if(!r.preview && !r.shown.isEmpty() && r.field==getCurrentInputConnection())r.field.finishComposingText();
+            if(!r.shown.isEmpty() && r.field==getCurrentInputConnection())r.field.finishComposingText();
             if(mic!=null)mic.setKeepScreenOn(false);
         }
     }
     private void toggle(){
         if(!allowed)return;
         if(run!=null){
-            Run r=run;
-            if(r.ready){
-                boolean ok=valid(r)&&r.field.commitText(r.prefix+r.draft,1);
-                if(ok){cancel();idle();}
-                else status.setText("Не вставлено · проверьте поле");
-            }else if(!r.stop){
-                r.stop=true;action(R.drawable.stop,"Завершаю",0xff8792a6,false);status.setText("Завершаю…");
-                if(r.preview){
-                    ui.postDelayed(()->{if(run==r && !r.ready && !r.draft.isEmpty())ready(r,"Черновик · ✓ для вставки");},2500);
-                }
-            }
-            return;
+            run.stop=true;action(R.drawable.stop,"Завершаю",0xff8792a6,false);return;
         }
         if(checkSelfPermission(RECORD_AUDIO)!=0){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
         InputConnection field=getCurrentInputConnection();if(field==null || !safe(getCurrentInputEditorInfo()))return;
         CharSequence selected=field.getSelectedText(0);
-        if(selected!=null && selected.length()>0){status.setText("Снимите выделение и поставьте курсор");return;}
-        Run r=new Run(field,preview);run=r;
+        if(selected!=null && selected.length()>0){hint("Снимите выделение и поставьте курсор");return;}
+        Run r=new Run(field);run=r;
         CharSequence before=field.getTextBeforeCursor(1,0);
         if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";
-        if(preview){typing.view.setVisibility(View.INVISIBLE);draftScroll.setVisibility(View.VISIBLE);}
-        action(R.drawable.stop,"Стоп",0xffff9578,true);mic.setKeepScreenOn(true);mode.setText(preview?"Отменить":"Прервать");status.setText("Готовлю микрофон…");
+        action(R.drawable.microphone,"Подготовка",0xff526586,true);mic.setKeepScreenOn(true);
         worker.execute(()->record(r));
     }
     private boolean valid(Run r){return run==r && !r.cancel && r.field==getCurrentInputConnection() && safe(getCurrentInputEditorInfo());}
-    private void ready(Run r,String label){
-        r.ready=true;mic.setEnabled(true);mic.setKeepScreenOn(false);
-        action(R.drawable.apply,"Вставить",0xff97f0ce,true);status.setText(label);
-    }
     private void deliver(Run r,String text,boolean last){
-        if(r.ready)return;
         if(!valid(r)){if(run==r){cancel();idle();}return;}
-        if(last && r.preview && text.isEmpty() && !r.draft.isEmpty()){ready(r,"Черновик · ✓ для вставки");return;}
-        if(text.isEmpty() && last){cancel();idle();status.setText(r.shown.isEmpty()?"Не расслышал · попробуйте ещё раз":"Оставлен черновик · проверьте текст");return;}
+        if(text.isEmpty() && last){cancel();idle();return;}
         if(text.isEmpty() || (!last && text.equals(r.shown)))return;
-        if(r.preview){
-            r.draft=text;draftText.setText(text);
-            draftScroll.post(()->{if(run==r)draftScroll.scrollTo(0,draftText.getHeight());});
-            if(last)ready(r,"Нажмите ✓ для вставки");
-            else if(!r.stop)status.setText("● Запись · ■ Стоп");
-            return;
-        }
-        // Do not simulate Backspace. If the editor lost the composing span or the
-        // cursor moved, stop instead of overwriting unrelated text.
         if(!r.shown.isEmpty()){
             String prior=r.prefix+r.shown;
             String suffix=prior.substring(Math.max(0,prior.length()-48));
             CharSequence actual=r.field.getTextBeforeCursor(suffix.length(),0);
-            if(actual==null || !suffix.contentEquals(actual)){cancel();idle();status.setText("Курсор изменился · запись остановлена");return;}
+            if(actual==null || !suffix.contentEquals(actual)){cancel();idle();return;}
         }
         boolean ok=last?r.field.commitText(r.prefix+text,1):r.field.setComposingText(r.prefix+text,1);
-        if(!ok || last){if(ok)r.shown="";cancel();idle();if(!ok)status.setText("Поле не поддерживает ввод · выберите предпросмотр");}
+        if(!ok || last){if(ok)r.shown="";cancel();idle();if(!ok)hint("Поле не поддерживает голосовой ввод");}
         else r.shown=text;
     }
     @Override public void onUpdateSelection(int os,int oe,int ns,int ne,int start,int end){
         super.onUpdateSelection(os,oe,ns,ne,start,end);
         Run r=run;
-        if(r!=null && (ns!=ne || (!r.preview && !r.shown.isEmpty() && (end<0 || ne!=end)))){
-            cancel();idle();status.setText("Ввод остановлен · можно продолжить или выбрать предпросмотр");
-        }
+        if(r!=null && (ns!=ne || (!r.shown.isEmpty() && (end<0 || ne!=end)))){cancel();idle();}
     }
     private File models() throws IOException {
         File dir=new File(getNoBackupFilesDir(),"tiny-v1");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
@@ -180,7 +152,7 @@ public final class VoiceKeyboard extends InputMethodService {
             audio=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,96000));
             if(r.cancel || r.stop){ui.post(()->deliver(r,"",true));return;}
             audio.startRecording();if(audio.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
-            ui.post(()->{if(valid(r))status.setText("● Слушаю · ■ Стоп");});
+            ui.post(()->{if(valid(r)&&!r.stop)action(R.drawable.stop,"Стоп",0xffff987f,true);});
             short[] samples=new short[1600];long deadline=SystemClock.elapsedRealtime()+180000;
             while(!r.cancel&&!r.stop&&SystemClock.elapsedRealtime()<deadline){
                 int n=audio.read(samples,0,samples.length);if(n<=0)throw new IOException();
@@ -188,10 +160,7 @@ public final class VoiceKeyboard extends InputMethodService {
             }
             audio.stop();if(!r.cancel){String text=engine.feed(null,0);ui.post(()->deliver(r,text,true));}
         }catch(Exception|LinkageError failure){
-            String message=error;ui.post(()->{if(run==r && !r.ready){
-                if(r.preview && !r.draft.isEmpty())ready(r,"Запись прервана · проверьте текст");
-                else {cancel();idle();status.setText(message);}
-            }});
+            String message=error;ui.post(()->{if(run==r){cancel();idle();hint(message);}});
         }finally{if(audio!=null)audio.release();if(engine!=null)engine.reset();}
     }
 }

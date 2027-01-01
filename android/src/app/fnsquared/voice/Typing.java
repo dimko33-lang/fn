@@ -14,24 +14,15 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
     private final VoiceKeyboard service;
     final KeyboardView view;
     private final Keyboard ru,en,symbols,extra;
-    private boolean english,shift,cornerTouch;
+    private boolean english,shift;
     private static final int LANGUAGE=-101;
-    Typing(VoiceKeyboard s, KeyboardView v){
-        service=s;view=v;
-        ru=new Keyboard(s,R.xml.russian);en=new Keyboard(s,R.xml.latin);
-        symbols=new Keyboard(s,R.xml.symbols);extra=new Keyboard(s,R.xml.extra);
+    Typing(VoiceKeyboard s, KeySurface v,int width){
+        service=s;view=v;v.attach(this);
+        int height=s.getResources().getDisplayMetrics().heightPixels;
+        ru=new Keyboard(s,R.xml.russian,0,width,height);en=new Keyboard(s,R.xml.latin,0,width,height);
+        symbols=new Keyboard(s,R.xml.symbols,0,width,height);extra=new Keyboard(s,R.xml.extra,0,width,height);
         english=s.getSharedPreferences("mode",0).getBoolean("english",false);
         view.setPreviewEnabled(false);view.setOnKeyboardActionListener(this);
-        // Ignore taps in One UI's reserved corner even with proximity correction.
-        view.setOnTouchListener((keyboard,event)->{
-            if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){
-                cornerTouch=false;
-                for(Keyboard.Key k:view.getKeyboard().getKeys()){
-                    if(k.codes[0]==LANGUAGE){cornerTouch=event.getY()>=k.y && event.getX()<k.x;break;}
-                }
-            }
-            return cornerTouch;
-        });
         display(letters());
     }
     private Keyboard letters(){return english?en:ru;}
@@ -47,7 +38,7 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
             switch(code){
                 case Keyboard.KEYCODE_SHIFT:k.label=alpha?(shift?"⇧":"↑"):(board==symbols?"2/2":"1/2");break;
                 case Keyboard.KEYCODE_DELETE:k.label="⌫";break;
-                case Keyboard.KEYCODE_MODE_CHANGE:k.label=alpha?"123":(english?"ABC":"АБВ");break;
+                case Keyboard.KEYCODE_MODE_CHANGE:k.label=alpha?"?123":(english?"ABC":"АБВ");break;
                 case LANGUAGE:k.label=english?"РУ":"EN";break;
                 case 10:k.label="↵";break;
                 case 32:k.label=english?"English":"Русский";break;

@@ -1,28 +1,44 @@
-"""Check generated AOSP key geometry without an Android device."""
+"""Validate key order, tablet proportions and navigation clearance, without Android."""
 from pathlib import Path
 import subprocess, sys, tempfile
 import xml.etree.ElementTree as ET
 
-root = Path(__file__).resolve().parents[1]
-a = '{http://schemas.android.com/apk/res/android}'
-bar = ET.parse(root/'res/layout/toolbar.xml').getroot()
-assert bar[-1].get(a+'id') == '@+id/mic' and bar[-1].get(a+'layout_width') == '48dp'
-assert bar.get(a+'layoutDirection') == 'ltr'
+root=Path(__file__).resolve().parents[1]
+a='{http://schemas.android.com/apk/res/android}'
+bar=ET.parse(root/'res/layout/toolbar.xml').getroot()
+assert len(bar)==1 and bar[0].get(a+'id')=='@+id/mic'
+assert 'right' in bar[0].get(a+'layout_gravity')
+assert bar[0].get(a+'layout_width')=='48dp'
+
+def dim(path,name):
+    node=ET.parse(root/'res'/path).find(f"dimen[@name='{name}']")
+    return int(node.text.removesuffix('dp'))
+
 with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([sys.executable,root/'softkeyboard/layouts.py',tmp],check=True)
-    files = list(Path(tmp).glob('*.xml'))
-    assert len(files)==4
-    for w in [320,360,411,599,600,720,800,899,900,1024,1280]:
-        config = 'values-w900dp/width.xml' if w>=900 else 'values-w600dp/width.xml' if w>=600 else 'values/app.xml'
-        fractions = {'@fraction/'+el.get('name'):el.text for el in ET.parse(root/'res'/config).findall('fraction')}
-        def pixels(value):
-            return int(float(fractions.get(value,value).removesuffix('%p')) * w / 100 + .5)
-        for path in files:
-            row=ET.parse(path).getroot()[-1]
-            assert [int(key.get(a+'codes')) for key in row]==[-101,44,32,46,-2,10]
-            left=pixels(row[0].get(a+'horizontalGap'))
-            assert left>=56 and row[0].get(a+'keyEdgeFlags') is None
-            widths=[pixels(key.get(a+'keyWidth')) for key in row]
-            assert abs(sum(widths)+left-w)<=3
-            assert left+sum(widths[:-2]) >= .70*w
-        print(f'{w}dp: reserved {left}dp, 123 at {left+sum(widths[:-2])}dp, all four layouts OK')
+    files=list(Path(tmp).glob('*.xml'));assert len(files)==4
+    for path in files:
+        rows=ET.parse(path).getroot()
+        assert len(rows)==5
+        codes=[[int(k.get(a+'codes')) for k in row] for row in rows]
+        assert codes[0]==list(map(ord,'1234567890'))
+        assert codes[-1]==[-2,44,-101,32,46,10]
+        if path.stem=='russian':
+            assert list(map(len,codes))==[10,11,11,11,6]
+            assert codes[1]==list(map(ord,'йцукенгшщзх'))
+        for w in [320,360,411,600,720,800,1024,1280]:
+            for row in rows:
+                ratios=[float(k.get(a+'keyWidth').removesuffix('%p'))/100 for k in row]
+                assert abs(sum(ratios)-1)<0.0001
+                assert min(ratios)*(w-20)>24
+
+# Estimate 800x1280 Samsung layout at 210 dpi. The OS may already inset the IME.
+density=210/160
+row=round(dim('values-sw600dp/dimensions.xml','fn_key_height')*density)
+header=round(int(bar.get(a+'layout_height').removesuffix('dp'))*density)
+for outside in (0,24,63):
+    padding=max(0,round(48*density)-outside)
+    height=header+5*row+padding+outside
+    assert abs(height-463)<6 and outside+padding>=62
+    print('800×1280 estimate:',height,'px including navigation;',outside,'px already reserved')
+print('PASS: 4 layouts, 8 widths, one microphone, separate digit row')

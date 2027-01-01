@@ -1,4 +1,4 @@
-<android.inputmethodservice.KeyboardView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:padding="0dp" android:background="#10151F" android:keyBackground="@drawable/key"
-    android:keyTextColor="#E6EBF3" android:keyTextSize="18dp" android:labelTextSize="12dp" />
+<app.fnsquared.voice.KeySurface xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="0dp"
+    android:popupLayout="@android:layout/simple_list_item_1"
+    android:background="@android:color/transparent" android:keyBackground="@android:color/transparent" />
