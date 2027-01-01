@@ -1,6 +1,8 @@
-# Fn² для Android · 0.5.0 Alpha
+# Fn² для Android · 0.5.1 Alpha
 
-[Скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.5.0-alpha.7/fn-android-arm64.apk) · Android 9+ (API 28), 64-битная система ARM. Устанавливается поверх 0.1.x–0.4.x. Версия 0.5.0 ещё не испытана на Samsung. Это отдельная клавиатура, а не расширение Samsung Keyboard. Обычная клавиатура остаётся на устройстве.
+[Скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.5.1-alpha.8/fn-android-arm64.apk) · Android 9+ (API 28), 64-битная система ARM. Устанавливается поверх версий до 0.5.0 включительно. Это отдельная клавиатура, а не расширение Samsung Keyboard. Обычная клавиатура остаётся на устройстве.
+
+**Поговорить с Никитой…** — кнопка в приложении настройки Fn², не на самой клавиатуре. Открывает группу LightRoom в Telegram (вход по заявке). Текст, звук и сведения об устройстве в чат не передаются.
 
 ## Первый запуск
 

@@ -40,7 +40,7 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this,"Не удалось открыть LightRoom: "+link,Toast.LENGTH_LONG).show();
             }
         });
-        label("Fn²  0.5.0  ·  GigaAM v4 + TinyASR  ·  ARM64",13,0xff97f0ce);refresh();
+        label("Fn²  0.5.1  ·  GigaAM v4 + TinyASR  ·  ARM64",13,0xff97f0ce);refresh();
     }
     private void refresh(){
         mic.setText(checkSelfPermission(RECORD_AUDIO)==0?"✓   Микрофон разрешён":"1   Разрешить микрофон");
