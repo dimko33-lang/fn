@@ -108,6 +108,7 @@ def run():
         pystray.MenuItem('Скопировать последнюю диктовку',enqueue('copy')),
         pystray.MenuItem('Проверить обновления…',enqueue('update')),
         pystray.MenuItem('Проверять раз в сутки',enqueue('daily'),checked=lambda item:updates.daily),
+        pystray.MenuItem('Поговорить с Никитой…',enqueue('chat')),
         pystray.MenuItem('Выйти',enqueue('exit'))))
     threading.Thread(target=icon.run,daemon=True).start()
     msg=w.MSG()
@@ -146,6 +147,11 @@ def run():
                     icon.notify('Выбрана модель: '+labels[model])
                 except Exception: icon.notify('Ошибка смены модели.')
                 finally: updates.leave()
+                continue
+            if action=='chat':
+                if busy: icon.notify('Сначала завершите диктовку.'); continue
+                try: os.startfile('https://t.me/+qVu-MWiMnkxiNjNi')
+                except OSError: icon.notify('Не удалось открыть LightRoom в Telegram.')
                 continue
             if action=='update':
                 if busy: icon.notify('Сначала завершите диктовку.'); continue

@@ -201,6 +201,15 @@ struct FnGesture {
         icon.button?.title = symbol; icon.button?.toolTip = message
         retry.isHidden = tap != nil && !originalRunning
     }
+    @objc func talkToNikita() {
+        guard !busy, recorder == nil else { NSSound.beep(); return }
+        if !NSWorkspace.shared.open(URL(string:"https://t.me/+qVu-MWiMnkxiNjNi")!) {
+            let alert = NSAlert()
+            alert.messageText = "Не удалось открыть LightRoom в Telegram"
+            alert.informativeText = "https://t.me/+qVu-MWiMnkxiNjNi"
+            alert.runModal()
+        }
+    }
     func setupMenu() {
         let menu = NSMenu()
         let send = menu.addItem(withTitle:"Автоотправка (Enter)",action:#selector(changeEnter(_:)),keyEquivalent:"")
@@ -224,6 +233,9 @@ struct FnGesture {
         menu.addItem(withTitle:"Назначить клавишу…",action:#selector(selectShortcut),keyEquivalent:"").target = self
         menu.addItem(.separator())
         updates.attach(to:menu)
+        let chat = menu.addItem(withTitle:"Поговорить с Никитой…",action:#selector(talkToNikita),keyEquivalent:"")
+        chat.target = self
+        chat.toolTip = "Открыть группу LightRoom в Telegram после завершения диктовки"
         menu.addItem(.separator())
         retry.isHidden = true; retry.target = self; menu.addItem(retry)
         menu.addItem(withTitle:"Выйти",action:#selector(quit),keyEquivalent:"").target = self
@@ -496,7 +508,7 @@ if CommandLine.arguments.contains("--focus-test") {
         _ = NSApplication.shared
         let voice = Voice(); voice.setupMenu()
         let items = voice.icon.menu!.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
-        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Способ ввода", "Модель", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Выйти"])
+        precondition(items == ["Автоотправка (Enter)", "Плашка внизу экрана", "Скопировать последнюю диктовку", "Способ ввода", "Модель", "Назначить клавишу…", "Проверить обновления…", "Проверять раз в сутки", "Поговорить с Никитой…", "Выйти"])
         print("Menu:",items)
         Manuscript.check(); DictationPanel.check(voice)
     }
