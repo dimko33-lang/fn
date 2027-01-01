@@ -223,6 +223,30 @@ struct FnGesture {
     }
     private var directActive=false, directFailed=false, fallback=false
     private var tailRevision=0
+    private var telegramDeadline:TimeInterval?
+    private func sendPartial(_ id:Int, flush:Bool=false) {
+        guard generation==id, recorder != nil, directActive, !partial.isEmpty else {return}
+        tailRevision+=1
+        let revision=tailRevision
+        let now=ProcessInfo.processInfo.systemUptime
+        if let end=telegramDeadline, now>=end {directFailed=true;stop();return}
+        if destination?.direct(partial,flush:flush) != true {
+            guard destination?.waitingForTelegram==true else {directFailed=true;stop();return}
+            if telegramDeadline==nil {telegramDeadline=now+1.5}
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.075) { [weak self] in
+                guard let self, self.tailRevision==revision else {return}
+                self.sendPartial(id,flush:flush)
+            }
+            return
+        }
+        telegramDeadline=nil
+        if !flush, destination?.debounceTail==true {
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.38) { [weak self] in
+                guard let self, self.tailRevision==revision else {return}
+                self.sendPartial(id,flush:true)
+            }
+        }
+    }
     @objc func selectInput(_ item:NSMenuItem) {
         guard !busy, recorder==nil else {return}
         UserDefaults.standard.set(item.tag==1,forKey:"directInput")
@@ -386,7 +410,7 @@ struct FnGesture {
         destination = Delivery()
         let requested=UserDefaults.standard.bool(forKey:"directInput")
         directActive=requested && destination?.beginDirect()==true
-        directFailed=false; fallback=requested && !directActive
+        directFailed=false; telegramDeadline=nil; fallback=requested && !directActive
         do {
             target = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let r = Capture(), decoder = speech
@@ -398,20 +422,7 @@ struct FnGesture {
                         guard let self, self.generation == id, self.recorder != nil else { return }
                         self.partial = self.manuscript.accept(text)
                         if self.directActive {
-                            self.tailRevision+=1
-                            let revision=self.tailRevision
-                            if !self.partial.isEmpty && self.destination?.direct(self.partial) != true {
-                                self.directFailed=true; self.stop()
-                            } else if self.destination?.debounceTail==true && !self.partial.isEmpty {
-                                // Tiny often guesses a different final word on the next frame.
-                                DispatchQueue.main.asyncAfter(deadline:.now()+0.38) { [weak self] in
-                                    guard let self, self.generation==id, self.recorder != nil, self.directActive,
-                                          self.tailRevision==revision else {return}
-                                    if self.destination?.direct(self.partial,flush:true) != true {
-                                        self.directFailed=true;self.stop()
-                                    }
-                                }
-                            }
+                            self.sendPartial(id)
                             return
                         }
                         if self.hud?.text.hasMarkedText() != true { self.updateHUD() }
@@ -447,7 +458,8 @@ struct FnGesture {
                     let final=(try? result.get()) ?? ""
                     self.lastText=final.isEmpty ? recovered : final
                     guard !bad, !self.directFailed, !final.isEmpty, self.destination?.direct(final,final:true)==true else {
-                        self.show(self.lastText.isEmpty ? "Речь не распознана" : "Ввод остановлен · проверьте текст · копия в меню", "Fn !");return
+                        let reason=self.destination?.interruption ?? "Ввод остановлен"
+                        self.show(self.lastText.isEmpty ? "Речь не распознана" : reason+" · проверьте текст · копия в меню", "Fn !");return
                     }
                     if self.destination?.needsReview==true {self.show("Есть уточнения · итог в меню Fn²", "Fn !")}
                     else {self.show("Введено · без Enter")};return

@@ -126,13 +126,35 @@ import Carbon.HIToolbox
         return initial.location>=0 && initial.length>0 && current.location==initial.location && current.length==initial.length
     }
     private var stream:WordStream?
+    private var telegram:Bool { identifier=="com.tdesktop.Telegram" || identifier=="ru.keepcoder.Telegram" }
+    private(set) var waitingForTelegram=false
+    private(set) var interruption="Ввод остановлен"
+    // Retry only before posting any events. Never retarget another chat/control.
+    private func readyToType() -> Bool {
+        guard matches(), let current=selection() else {
+            guard telegram, !originalApp.isTerminated, AXIsProcessTrusted(), !IsSecureEventInputEnabled(),
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
+                  activity==Self.inputCounts(),
+                  Self.value(field,kAXSubroleAttribute) as? String != "AXSecureTextField" else {return false}
+            if let w=Self.element(app,kAXFocusedWindowAttribute), !CFEqual(w,window) {return false}
+            if let f=Self.focused(app,window,identifier), !CFEqual(f,window), !CFEqual(f,field) {return false}
+            interruption="Telegram не подтвердил поле ввода"
+            waitingForTelegram=true;return false
+        }
+        guard Self.canType(current,replacing:replacement) else {interruption="Изменилось выделение";return false}
+        guard activity==Self.inputCounts(),
+              CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift,.maskCommand,.maskAlternate,.maskControl]).isEmpty else {
+            interruption="Обнаружено нажатие клавиши или мыши";return false
+        }
+        return true
+    }
     var needsReview:Bool {stream?.revised == true}
     private var activity:[UInt32]=[]
     private static func inputCounts() -> [UInt32] {
         [CGEventType.keyDown,.leftMouseDown,.rightMouseDown,.otherMouseDown].map {CGEventSource.counterForEventType(.hidSystemState,eventType:$0)}
     }
     func beginDirect() -> Bool {
-        if terminal || identifier=="com.tdesktop.Telegram" || identifier=="ru.keepcoder.Telegram" {
+        if terminal || telegram {
             guard matches(),let role=Self.value(field,kAXRoleAttribute) as? String,
                   [kAXTextAreaRole,kAXTextFieldRole].contains(role),let range=selection() else {return false}
             replacement = !terminal && range.length>0 ? range : nil
@@ -150,12 +172,13 @@ import Carbon.HIToolbox
     }
     var debounceTail:Bool {stream != nil && UserDefaults.standard.bool(forKey:"useTiny")}
     func direct(_ text:String, final:Bool=false, flush:Bool=false) -> Bool {
-        if stream != nil {
+        waitingForTelegram=false;interruption="Ввод остановлен"
+        if var candidate=stream {
             let hold=debounceTail && !flush
-            guard let addition=stream?.next(Self.singleLine(text),final:final,holdTail:hold) else {return false}
-            if addition.isEmpty {return true}
-            guard matches(),Self.canType(selection(),replacing:replacement),activity==Self.inputCounts(),
-                  CGEventSource.flagsState(.combinedSessionState).intersection([.maskShift,.maskCommand,.maskAlternate,.maskControl]).isEmpty else {return false}
+            guard let addition=candidate.next(Self.singleLine(text),final:final,holdTail:hold) else {return false}
+            if addition.isEmpty {stream=candidate;return true}
+            guard readyToType() else {return false}
+            stream=candidate
             // The first normal keystroke replaces the selection in Telegram.
             // No Delete key and no change on silence or an empty hypothesis.
             replacement=nil
@@ -304,6 +327,15 @@ import Carbon.HIToolbox
     }
     static func check() {
         let selected=CFRange(location:7,length:12),caret=CFRange(location:7,length:0)
+        // A failed focus check must not consume unsent Telegram words.
+        var committed=WordStream()
+        precondition(committed.next("Открой",final:false)=="Открой")
+        var pending=committed
+        precondition(pending.next("Открой проект",final:false)==" проект")
+        pending=committed
+        precondition(pending.next("Открой проект на GitHub",final:false)==" проект на GitHub")
+        committed=pending
+        precondition(committed.next("Открой проект на GitHub",final:false)=="")
         precondition(canType(selected,replacing:selected))
         precondition(!canType(caret,replacing:selected))
         precondition(!canType(CFRange(location:8,length:12),replacing:selected))
