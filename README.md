@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 31)](https://github.com/dimko33-lang/fn/releases/download/v3.7-preview.31/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.1-alpha.20/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 32)](https://github.com/dimko33-lang/fn/releases/download/v3.7.1-preview.32/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -58,13 +58,13 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.1-alpha.20/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Быстрый выбор модели — слева вверху, весь каталог — **шестерёнка → Модели**.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Быстрый выбор модели — слева вверху, весь каталог — **шестерёнка → Модели**.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
-| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.7 Preview 31](https://github.com/dimko33-lang/fn/releases/download/v3.7-preview.31/fn-macos-universal.zip) |
+| macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.7.1 Preview 32](https://github.com/dimko33-lang/fn/releases/download/v3.7.1-preview.32/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.8 Alpha 9](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) |
-| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.10.1 Alpha 20](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.1-alpha.20/fn-android-arm64.apk) |
+| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.10.2 Alpha 21](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.2-alpha.21/fn-android-arm64.apk) |
 
 ## Обновления
 
@@ -107,6 +107,12 @@ Fn² — инструмент для тех, кто хочет успевать 
 Если другая программа диктовки тоже использует Fn, на время работы с Fn² закройте её. Удалять ничего не нужно.
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
+
+## Mac 3.7.1 · Android 0.10.2 · Telegram, дай договорить
+
+На Mac потерять поле ввода и потерять мысль — разные вещи. Если Fn² не может продолжить печатать в том же окне Telegram, запись может продолжиться в плашке «Черновик». Закончите диктовку как обычно. Полный текст — в меню «Скопировать последнюю диктовку». Первые слова уже могут быть в чате, поэтому автоматической повторной вставки нет.
+
+На Android 14+ в совместимых полях Telegram Fn² больше не подчёркивает всю диктовку. А если микрофон ещё не разрешён, его кнопка запросит доступ прямо с клавиатуры.
 
 ## Android 0.10.1 · А кто обновляет обновлятор?
 
