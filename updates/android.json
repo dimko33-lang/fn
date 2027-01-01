@@ -1,28 +1,32 @@
 {
-  "build": 12,
-  "version": "0.7.0",
-  "tag": "android-v0.7.0-alpha.12",
-  "sha256": "82b5bb6806843f90da00f3789a35dac146a8ae9f7dc9e91514eb4f032afa8539",
+  "build": 13,
+  "version": "0.7.1",
+  "tag": "android-v0.7.1-alpha.13",
+  "sha256": "d5a36ab86351f71b7e1fa44c8261eaaf042193600c43d58f8b0702d11206508b",
   "patches": {
-    "7": {
-      "size": 866481,
-      "sha256": "85722829dd59bb27f9ec3e6dc83cf1eeecda24bc55fdc320cca72bec8b64bd3d"
-    },
-    "8": {
-      "size": 41269,
-      "sha256": "0665c83a67518daf16727ea10e3ce6428e5c1b942c8cd37eaf35aeda6e79a9e9"
-    },
-    "9": {
-      "size": 41268,
-      "sha256": "d26b5d9132c292fefe208d4e09809d0d3616c4bb5b548e2e6e7c337578713c1c"
-    },
-    "10": {
-      "size": 41269,
-      "sha256": "635621917eca8ac29ec71d1039033702657c915658cbca6e0a400d0b39837eca"
+    "12": {
+      "size": 41306,
+      "sha256": "4b3d13bae4f54f321031ed70fc3b7209ff0276cce5c55d26545b0f7e82294114"
     },
     "11": {
-      "size": 40120,
-      "sha256": "a6376dad6f06dc4ba851bbd02968dbfadf66051db28bc0d91e74101845a2e2e1"
+      "size": 41307,
+      "sha256": "5b38df1622bf211bc197559b9265b56ab3eae95356692f6d3996c7044f0f1391"
+    },
+    "10": {
+      "size": 41310,
+      "sha256": "d9cfe9d39642e3ecfae6480a9424847fb0ad280c46b8f0311578bbcdd2458462"
+    },
+    "9": {
+      "size": 41308,
+      "sha256": "63c9050b9e4ee0a4e5b3caa9967a43f662ec2d4392b695c014de51c1ef75a40a"
+    },
+    "8": {
+      "size": 41308,
+      "sha256": "86d4734809f84ab241b4c7b651b46a4ea8070ecaae3696dab9fa4c1c623c2688"
+    },
+    "7": {
+      "size": 866521,
+      "sha256": "d420d1b563816f9cc24ae7e06b0aeee9a2db834d3698b5ef2fb4a85c758210d7"
     }
   }
 }
