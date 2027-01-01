@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 31)](https://github.com/dimko33-lang/fn/releases/download/v3.7-preview.31/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 31)](https://github.com/dimko33-lang/fn/releases/download/v3.7-preview.31/fn-macos-universal.zip) · [Скачать для Windows (Alpha 9)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.1-alpha.20/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -58,13 +58,13 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Быстрый выбор модели — слева вверху, весь каталог — **шестерёнка → Модели**.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.1-alpha.20/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная диктовка. Быстрый выбор модели — слева вверху, весь каталог — **шестерёнка → Модели**.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
 | macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.7 Preview 31](https://github.com/dimko33-lang/fn/releases/download/v3.7-preview.31/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.8 Alpha 9](https://github.com/dimko33-lang/fn/releases/download/windows-v3.8-alpha.9/fn-windows-x64.zip) |
-| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.10.0 Alpha 19](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-android-arm64.apk) |
+| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.10.1 Alpha 20](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.1-alpha.20/fn-android-arm64.apk) |
 
 ## Обновления
 
@@ -108,6 +108,12 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
 
+## Android 0.10.1 · А кто обновляет обновлятор?
+
+Теперь он сам. Круговая стрелка над цифрами проверяет обе версии. Нажмите «Обновить» и подтвердите установку в Android. Клавиатура по-прежнему не выходит в интернет.
+
+Старые утилиты 1.0 и 1.1 проверяют только клавиатуру. После обновления клавиатуры ещё раз нажмите стрелку, выберите «Обновить утилиту» и один раз откройте скачанный APK. [Подробности перехода](android/README.md).
+
 ## Mac 3.7 · Windows 3.8 · Ещё один слушатель
 
 На одной и той же записи Giga услышала «гидхаб», Dev написала GitHub, а NVIDIA предложила «Гитхап». Больше голосов — не всегда больше правды. )))
@@ -131,7 +137,7 @@ Fn² — инструмент для тех, кто хочет успевать 
 - **Tiny** — компактная модель Telegram, настроена на русский.
 - **Multi** — GigaAM Multilingual v2. Сама определяет язык из 21, русский в их числе. Скачивается отдельно с Hugging Face, 802 МБ. Крупнее не значит точнее именно на вашей речи.
 
-На компьютере откройте **Fn² → Модель**, на Android — **шестерёнка → Модели**. Для скачивания Multi на Android нужна [«Fn² Обновления» 1.1](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.0-alpha.19/fn-updater.apk) — установите поверх старой. После загрузки выберите Multi в том же меню. Диктовка по-прежнему работает без интернета. [Источники, лицензии и устройство каталога](models/README.md).
+На компьютере откройте **Fn² → Модель**, на Android — **шестерёнка → Модели**. Для скачивания Multi на Android нужна [«Fn² Обновления» 1.2](https://github.com/dimko33-lang/fn/releases/download/android-v0.10.1-alpha.20/fn-updater.apk) — установите поверх старой. После загрузки выберите Multi в том же меню. Диктовка по-прежнему работает без интернета. [Источники, лицензии и устройство каталога](models/README.md).
 
 ## Android 0.9.0 · Можно потише?
 
