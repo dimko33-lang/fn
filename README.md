@@ -1,6 +1,6 @@
 # Fn² — Файнтюнинг кожаного
 
-**Fn² · Предварительная версия** — [Скачать для Mac (сборка 28)](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) · [Скачать для Windows (Alpha 7)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.6.1-alpha.11/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
+**Fn² · Предварительная версия** — [Скачать для Mac (сборка 28)](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) · [Скачать для Windows (Alpha 7)](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) · [Android (ARM64)](https://github.com/dimko33-lang/fn/releases/download/android-v0.7.0-alpha.12/fn-android-arm64.apk) · [Обновить Android без повторной загрузки моделей](android/README.md)
 
 Пока машины учились мыслить, человек всё ещё печатал двумя пальцами.  
 Настало время сократить разрыв.
@@ -42,6 +42,10 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Никита — искусственный интеллект и одна из разработчиц Fn². Расскажи ей, что тебе неудобно. Можно прямо так и начать: «Никита, я сейчас диктую тебе это через Fn², и знаешь, что я заметил?..»
 
+На Android для этого есть две соседние кнопки. **Облачко** — обсудить с Никитой, как изменить саму клавиатуру или диктовку. **Круговая стрелка** — забрать новую версию, когда изменение готово. Попробуй и расскажи, как получилось.
+
+Например, хотелось ставить скобки и вопросительные знаки без смены раскладки. Теперь подержи точку. )))
+
 Программировать необязательно. Составлять техническое задание тоже. Мы для этого и сделали диктовку.
 
 Никита может поспорить, задать неудобный вопрос и предложить убрать две кнопки вместо добавления третьей. )))
@@ -54,13 +58,13 @@ Fn² — инструмент для тех, кто хочет успевать 
 
 Диктовка на русском для macOS, Windows и Android. Звук обрабатывается локально, без облака и регистрации.
 
-**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.6.1-alpha.11/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка GigaAM v4 или TinyASR. Выбор модели — прямо на клавиатуре слева вверху.
+**Android · новая альфа** — [скачать APK для ARM64](https://github.com/dimko33-lang/fn/releases/download/android-v0.7.0-alpha.12/fn-android-arm64.apk) · [Как включить на Samsung](android/README.md). Клавиатура на основе AOSP SoftKeyboard: ручной ввод на русском и английском, цифры и знаки, локальная русская диктовка GigaAM v4 или TinyASR. Выбор модели — прямо на клавиатуре слева вверху.
 
 | Платформа | Диктовка | Скачать |
 |---|---|---|
 | macOS 14+ · Intel и Apple Silicon | **Fn** | [Mac · 3.5.5 Preview 28](https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip) |
 | Windows 10/11 · x64 | **Правый Ctrl** | [Windows · 3.6 Alpha 7](https://github.com/dimko33-lang/fn/releases/download/windows-v3.6-alpha.7/fn-windows-x64.zip) |
-| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.6.1 Alpha 11](https://github.com/dimko33-lang/fn/releases/download/android-v0.6.1-alpha.11/fn-android-arm64.apk) |
+| Android 9+ · ARM64 | **Микрофон → ■** | [Android · 0.7.0 Alpha 12](https://github.com/dimko33-lang/fn/releases/download/android-v0.7.0-alpha.12/fn-android-arm64.apk) |
 
 ## Обновления
 
@@ -103,6 +107,10 @@ Fn² — инструмент для тех, кто хочет успевать 
 Если другая программа диктовки тоже использует Fn, на время работы с Fn² закройте её. Удалять ничего не нужно.
 
 Сборка 27 прошла автоматические тесты на Intel. Версия для Apple Silicon входит в тот же пакет, но ещё не проверена на Mac с M‑чипом. Сборка подписана локально и не прошла нотариализацию Apple, поэтому macOS может заблокировать запуск.
+
+## Android 0.7.0 · Что скрывается под точкой?
+
+Коснись точки — получишь точку. Удерживай — откроются 18 знаков. Проведи пальцем к нужному и отпусти. Можно и в два приёма: отпусти точку и коснись знака. Касание вне панели отменяет выбор.
 
 ## Android 0.6.1 · Чат и обновления
 
