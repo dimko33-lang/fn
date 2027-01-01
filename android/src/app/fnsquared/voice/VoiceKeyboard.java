@@ -126,7 +126,8 @@ public final class VoiceKeyboard extends InputMethodService {
         final boolean giga;
         final String variant;
         volatile boolean stop,cancel;
-        boolean started;
+        boolean started,telegram;
+        TelegramText committed;
         String shown="",prefix="";
         Run(InputConnection f,boolean g,String name){field=f;giga=g;variant=name;}
     }
@@ -212,7 +213,7 @@ public final class VoiceKeyboard extends InputMethodService {
         Run r=run;run=null;
         if(r!=null){
             r.cancel=true;
-            if(!r.shown.isEmpty() && r.field==getCurrentInputConnection())r.field.finishComposingText();
+            if(r.committed==null && !r.shown.isEmpty() && r.field==getCurrentInputConnection())r.field.finishComposingText();
             if(mic!=null)mic.setKeepScreenOn(false);
         }
     }
@@ -223,17 +224,41 @@ public final class VoiceKeyboard extends InputMethodService {
             if(!run.started){cancel();idle();return;}
             run.stop=true;action(R.drawable.stop,"Завершаю",0xff8792a6,false);return;
         }
-        if(checkSelfPermission(RECORD_AUDIO)!=0){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
+        if(checkSelfPermission(RECORD_AUDIO)!=0){startActivity(new Intent(this,MicPermission.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
         InputConnection field=getCurrentInputConnection();if(field==null || !safe(getCurrentInputEditorInfo()))return;
-        Run r=new Run(field,giga,primary);run=r;modelsUI();
+        Run r=new Run(field,giga,primary);
+        r.telegram=Build.VERSION.SDK_INT>=34 && TelegramText.supported(getCurrentInputEditorInfo().packageName);
+        run=r;modelsUI();
         action(R.drawable.stop,"Подготовка · отменить",0xffb5caff,true);mic.setKeepScreenOn(true);
         worker.execute(()->record(r));
     }
     private boolean valid(Run r){return run==r && !r.cancel && r.field==getCurrentInputConnection() && safe(getCurrentInputEditorInfo());}
+    private static TelegramText telegramStart(InputConnection field){
+        SurroundingText s=field.getSurroundingText(48,16,0);
+        if(s==null || s.getOffset()<0 || s.getSelectionStart()!=s.getSelectionEnd())return null;
+        int i=s.getSelectionStart();CharSequence value=s.getText();
+        if(i<0 || i>value.length() || (long)s.getOffset()+i>Integer.MAX_VALUE)return null;
+        return new TelegramText(s.getOffset()+i,value.subSequence(0,i).toString(),value.subSequence(i,value.length()).toString());
+    }
+    private boolean unchanged(Run r){
+        SurroundingText s=r.field.getSurroundingText(r.committed.beforeNeeded(),16,0);
+        return s!=null && valid(r) && r.committed.matches(s.getOffset(),s.getSelectionStart(),s.getSelectionEnd(),s.getText());
+    }
     private void deliver(Run r,String text,boolean last){
         if(!valid(r)){if(run==r){cancel();idle();}return;}
         if(text.isEmpty() && last){cancel();idle();return;}
         if(text.isEmpty() || (!last && text.equals(r.shown)))return;
+        if(r.committed!=null){
+            // No composing span: append normally, replace only the recognizer's verified suffix.
+            TelegramText t=r.committed;String next=r.prefix+text,tail=t.replacement(next);
+            if(!unchanged(r)){cancel();idle();return;}
+            boolean append=t.changeStart()==t.cursor();
+            boolean ok=append ? tail.isEmpty() || r.field.commitText(tail,1)
+                    : r.field.replaceText(t.changeStart(),t.cursor(),tail,1,null);
+            if(ok){t.accepted(next);r.shown=text;}
+            if(!ok || last){cancel();idle();if(!ok)hint("Поле не поддерживает голосовой ввод");}
+            return;
+        }
         if(!r.shown.isEmpty()){
             String prior=r.prefix+r.shown;
             String suffix=prior.substring(Math.max(0,prior.length()-48));
@@ -247,7 +272,12 @@ public final class VoiceKeyboard extends InputMethodService {
     @Override public void onUpdateSelection(int os,int oe,int ns,int ne,int start,int end){
         super.onUpdateSelection(os,oe,ns,ne,start,end);
         Run r=run;
-        if(r!=null && (ns!=ne || (!r.shown.isEmpty() && (end<0 || ne!=end)))){cancel();idle();}
+        if(r==null)return;
+        if(r.started && r.committed!=null){
+            // Committed text normally reports end == -1. Ignore stale callbacks only
+            // when the live position and both sides of the cursor still agree.
+            if((ns!=ne || ne!=r.committed.cursor()) && !unchanged(r)){cancel();idle();}
+        }else if(ns!=ne || (!r.shown.isEmpty() && (end<0 || ne!=end))){cancel();idle();}
     }
     private File models(boolean useGiga,String variant) throws IOException {
         if(useGiga && variant.equals("Multi")){
@@ -279,6 +309,7 @@ public final class VoiceKeyboard extends InputMethodService {
             CharSequence selected=r.field.getSelectedText(0);
             if(r.cancel)return;
             if(selected!=null && selected.length()>0){error="Снимите выделение и поставьте курсор";throw new IOException();}
+            if(r.telegram)r.committed=telegramStart(r.field);
             CharSequence before=r.field.getTextBeforeCursor(1,0);
             if(r.cancel)return;
             if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";

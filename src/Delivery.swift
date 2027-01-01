@@ -127,17 +127,33 @@ import Carbon.HIToolbox
     }
     private var stream:WordStream?
     private var telegram:Bool { identifier=="com.tdesktop.Telegram" || identifier=="ru.keepcoder.Telegram" }
+    // Permission to keep a local draft only. Never use this weaker check to type.
+    var telegramDraftAllowed:Bool {
+        guard telegram, !originalApp.isTerminated, !IsSecureEventInputEnabled(), AXIsProcessTrusted(),
+              NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
+              let w=Self.element(app,kAXFocusedWindowAttribute), CFEqual(w,window),
+              Self.value(field,kAXSubroleAttribute) as? String != "AXSecureTextField" else {return false}
+        if let f=Self.element(app,kAXFocusedUIElementAttribute), Self.value(f,kAXSubroleAttribute) as? String == "AXSecureTextField" {return false}
+        return true
+    }
     private(set) var waitingForTelegram=false
     private(set) var interruption="Ввод остановлен"
     // Retry only before posting any events. Never retarget another chat/control.
     private func readyToType() -> Bool {
         guard matches(), let current=selection() else {
-            guard telegram, !originalApp.isTerminated, AXIsProcessTrusted(), !IsSecureEventInputEnabled(),
+            guard telegram else {return false}
+            interruption="Сменилось приложение или включён защищённый ввод"
+            guard !originalApp.isTerminated, AXIsProcessTrusted(), !IsSecureEventInputEnabled(),
                   NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
-                  activity==Self.inputCounts(),
                   Self.value(field,kAXSubroleAttribute) as? String != "AXSecureTextField" else {return false}
-            if let w=Self.element(app,kAXFocusedWindowAttribute), !CFEqual(w,window) {return false}
-            if let f=Self.focused(app,window,identifier), !CFEqual(f,window), !CFEqual(f,field) {return false}
+            guard activity==Self.inputCounts() else {interruption="Нажатие клавиши или мыши";return false}
+            if let w=Self.element(app,kAXFocusedWindowAttribute), !CFEqual(w,window) {interruption="Сменилось окно Telegram";return false}
+            if let f=Self.focused(app,window,identifier), !CFEqual(f,window), !CFEqual(f,field) {
+                if Self.value(f,kAXSubroleAttribute) as? String == "AXSecureTextField" {return false}
+                if let role=Self.value(f,kAXRoleAttribute) as? String, [kAXTextAreaRole,kAXTextFieldRole].contains(role) {
+                    interruption="Telegram сменил поле ввода";return false
+                }
+            }
             interruption="Telegram не подтвердил поле ввода"
             waitingForTelegram=true;return false
         }
@@ -184,7 +200,7 @@ import Carbon.HIToolbox
             replacement=nil
             for scalar in addition.unicodeScalars {
                 guard activity==Self.inputCounts(),!IsSecureEventInputEnabled(),NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
-                      let down=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true),let up=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:false) else {return false}
+                      let down=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:true),let up=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:false) else {interruption="Прерван набор символов";return false}
                 let units=Array(String(scalar).utf16)
                 for event in [down,up] {
                     event.flags=[];event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units);event.postToPid(pid)

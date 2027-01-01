@@ -29,14 +29,24 @@ def compare(root,name,raw):
             if kind not in code:raise RuntimeError(kind)
             return text
         request(('ready',));ready=time.perf_counter();first=None;updates=0
+        previous='';revisions=0;first_compute=None;available=0.0
         for i in range(0,len(raw),3200):
             chunk=raw[i:i+3200]
-            if request(('ok','partial'),chunk):
+            before=time.perf_counter();current=request(('ok','partial'),chunk);cost=time.perf_counter()-before
+            audio=(i+len(chunk))/32000
+            available=max(audio,available)+cost
+            if current:
                 updates+=1
-                if first is None:first=round((i+len(chunk))/32000,3)
-        text=request(('final',),b'');elapsed=time.perf_counter()-ready;proc.stdin.close()
+                if first is None:first=round(audio,3);first_compute=round(available,3)
+                if previous and not current.startswith(previous):revisions+=1
+                previous=current
+        before=time.perf_counter();text=request(('final',),b'');end=time.perf_counter()
+        elapsed=end-ready;proc.stdin.close()
         if proc.wait()!=0:raise RuntimeError(name)
-    return dict(model=name,load_s=round(ready-start,3),compute_s=round(elapsed,3),first_audio_s=first,updates=updates,text=text)
+    return dict(model=name,load_s=round(ready-start,3),compute_s=round(elapsed,3),
+                rtf=round(elapsed*32000/len(raw),4),first_audio_s=first,estimated_first_s=first_compute,
+                final_ms=round((end-before)*1000,1),updates=updates,partial_revisions=revisions,
+                final_revised=bool(previous and not text.startswith(previous)),text=text)
 
 
 def main():

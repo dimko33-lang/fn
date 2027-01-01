@@ -136,7 +136,8 @@ struct FnGesture {
     }
     @objc func managePack(_ item:NSMenuItem){
         guard !managing && !busy && recorder == nil else { NSSound.beep();return }
-        let pack=SpeechModel.allCases[item.tag], remove=removals.contains(item)
+        let index=item.tag, remove=removals.contains(item)
+        let pack=SpeechModel.allCases[index]
         guard pack.optionalPack, !remove || SpeechModel.current != pack else {return}
         let name=pack.shortName
         let alert=NSAlert();alert.messageText=remove ? "Удалить \(name)?" : "Скачать \(name)?"
@@ -157,7 +158,7 @@ struct FnGesture {
                     let data=pipe.fileHandleForReading.availableData
                     if data.isEmpty {break}
                     if let n=String(decoding:data,as:UTF8.self).split(separator:"\n").last.flatMap({Int($0)}) {
-                        DispatchQueue.main.async {item.title="Загружаю \(name) · \(n)%"}
+                        DispatchQueue.main.async {self.modelItems[index].title="Загружаю \(name) · \(n)%"}
                     }
                 }
                 p.waitUntilExit();ok=p.terminationStatus==0
@@ -229,14 +230,22 @@ struct FnGesture {
     private var directActive=false, directFailed=false, fallback=false
     private var tailRevision=0
     private var telegramDeadline:TimeInterval?
+    private func keepDraftOrStop() {
+        directFailed=true
+        guard destination?.telegramDraftAllowed==true else {stop();return}
+        let reason=destination?.interruption ?? "Ввод приостановлен"
+        show(reason+" · запись продолжается · итог в меню", "🔴 Fn² · черновик")
+    }
     private func sendPartial(_ id:Int, flush:Bool=false) {
         guard generation==id, recorder != nil, directActive, !partial.isEmpty else {return}
         tailRevision+=1
         let revision=tailRevision
         let now=ProcessInfo.processInfo.systemUptime
-        if let end=telegramDeadline, now>=end {directFailed=true;stop();return}
+        // Never replay after a partial keystroke, changed field or expired retry.
+        if directFailed {keepDraftOrStop();return}
+        if let end=telegramDeadline, now>=end {keepDraftOrStop();return}
         if destination?.direct(partial,flush:flush) != true {
-            guard destination?.waitingForTelegram==true else {directFailed=true;stop();return}
+            guard destination?.waitingForTelegram==true else {keepDraftOrStop();return}
             if telegramDeadline==nil {telegramDeadline=now+1.5}
             DispatchQueue.main.asyncAfter(deadline:.now()+0.075) { [weak self] in
                 guard let self, self.tailRevision==revision else {return}
@@ -264,12 +273,13 @@ struct FnGesture {
         updateHUD()
     }
     private func updateHUD() {
-        guard !directActive, hudEnabled || fallback, recorder != nil, !busy, let screen = NSScreen.main else {
+        let draft=directActive && directFailed
+        guard draft || (!directActive && (hudEnabled || fallback)), recorder != nil, !busy, let screen = NSScreen.main else {
             hidePanel(); return
         }
         let panel = hud ?? DictationPanel(screen:screen,owner:self)
         hud = panel
-        panel.render(partial,phase:.recording,info:"")
+        panel.render(partial,phase:draft ? .draft : .recording,info:"")
     }
     func show(_ message:String, _ symbol:String = "Fn²") {
         updateHUD()

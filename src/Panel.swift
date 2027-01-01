@@ -25,7 +25,7 @@ import Cocoa
 }
 
 @MainActor final class DictationPanel: NSPanel, NSTextViewDelegate {
-    enum Phase { case recording, finishing }
+    enum Phase { case recording, draft, finishing }
     let scroll = NSScrollView()
     let text = DraftTextView(frame:.zero)
     private weak var owner:Voice?
@@ -165,6 +165,8 @@ import Cocoa
         panel.render("",phase:.recording,info:"Тест",display:false)
         let start = panel.frame
         precondition(abs(panel.text.insertionPointColor.alphaComponent - 0.38) < 0.01)
+        panel.render("Черновик",phase:.draft,info:"",display:false)
+        precondition(!panel.text.isEditable && panel.text.isSelectable && panel.text.string=="Черновик")
         panel.render("Есть идея",phase:.recording,info:"",display:false)
         panel.text.insertText("?",replacementRange:NSRange(location:9,length:0))
         precondition(owner.partial == "Есть идея?" && panel.text.isEditable)
