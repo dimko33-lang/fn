@@ -17,29 +17,36 @@ edges=700*(10**np.linspace(0,np.log10(1+8000/700),66)-1)
 dist=edges[:,None]-freq
 mel=np.maximum(0,np.minimum(-dist[:-2]/np.diff(edges)[:-1,None],dist[2:]/np.diff(edges)[1:,None])).astype('f')
 
-def graph(key,threads):
+def graph(key,threads,folder=None):
     opt=rt.SessionOptions(); opt.intra_op_num_threads=threads; opt.inter_op_num_threads=1
     opt.add_session_config_entry('session.intra_op.allow_spinning','0')
-    sess=rt.InferenceSession(str(MODEL/(key+'.onnx')),sess_options=opt,providers=['CPUExecutionProvider'])
+    sess=rt.InferenceSession(str((folder or MODEL)/(key+'.onnx')),sess_options=opt,providers=['CPUExecutionProvider'])
     names=[x.name for x in sess.get_inputs()]
     def run(*values): return sess.run(None,dict(zip(names,values,strict=True)))
     run.zeros=lambda first:[np.zeros(x.shape,'f') for x in sess.get_inputs()[first:]]
     return run
 
 class Engine:
-    def __init__(self,ms=320,threads=5):
-        self.front=graph('frontend',1); self.step=graph('step',threads)
-        self.decoder=graph('decoder',1); self.joint=graph('joint',1)
-        self.pieces=(MODEL/'pieces.txt').read_text(encoding='utf-8').splitlines()
-        assert len(self.pieces)==BLANK
+    def __init__(self,ms=320,threads=5,name='giga'):
+        folder=MODEL;self.language=();self.blank=BLANK
+        if name=='multi':
+            if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
+            import catalog
+            folder=catalog.verified();self.blank=4026
+            auto=np.zeros((1,32),'f');auto[0,0]=1;self.language=(auto,)
+        head=ROOT/'dev' if name=='dev' else folder
+        self.front=graph('frontend',1,folder); self.step=graph('step',threads,folder)
+        self.decoder=graph('decoder',1,head); self.joint=graph('joint',1,head)
+        self.pieces=(folder/'pieces.txt').read_text(encoding='utf-8').splitlines()
+        if len(self.pieces)!=self.blank:raise ValueError('Wrong vocabulary')
         self.reset(ms)
     def reset(self,ms=None):
         if ms is not None:
             assert ms in (160,320,640)
             self.context=np.array([ms//40],dtype=np.int64); self.frames=ms//10
-        self.audio=b''; self.fstate=self.front.zeros(2); self.cache=self.step.zeros(5)
+        self.audio=b''; self.fstate=self.front.zeros(2); self.cache=self.step.zeros(5+len(self.language))
         self.position=np.array([0],dtype=np.int64); self.valid=np.array([0],dtype=np.int64); self.tokens=[]
-        self.pred,self.h,self.c=self.decoder(np.array([[BLANK]],dtype=np.int64),np.zeros((1,1,320),'f'),np.zeros((1,1,320),'f'))
+        self.pred,self.h,self.c=self.decoder(np.array([[self.blank]],dtype=np.int64),np.zeros((1,1,320),'f'),np.zeros((1,1,320),'f'))
     def block(self,raw,n):
         x=np.frombuffer(raw,'<i2').astype('f')/32768
         windows=np.lib.stride_tricks.sliding_window_view(x,320)[::160][:n]
@@ -47,12 +54,12 @@ class Engine:
         features=np.zeros((1,64,self.frames),'f')
         features[0,:,:n]=np.log(np.clip(mel@spec.T,1e-9,1e9))
         pre,counts,*self.fstate=self.front(features,np.array([n],dtype=np.int64),*self.fstate)
-        enc,length,self.position,self.valid,*self.cache=self.step(pre,counts,self.context,self.position,self.valid,*self.cache)
+        enc,length,self.position,self.valid,*self.cache=self.step(pre,counts,self.context,self.position,self.valid,*self.language,*self.cache)
         for i in range(int(length[0])):
             frame=np.ascontiguousarray(enc[:,:,i:i+1])
             for _ in range(10):
                 k=int(self.joint(frame,self.pred.transpose(0,2,1))[0].argmax())
-                if k==BLANK: break
+                if k==self.blank: break
                 self.tokens.append(self.pieces[k])
                 self.pred,self.h,self.c=self.decoder(np.array([[k]],dtype=np.int64),self.h,self.c)
     def feed(self,raw,final=False):
@@ -111,8 +118,8 @@ class SpeechGate:
         return bytes(out)
 
 class Giga:
-    def __init__(self):
-        self.engine=Engine(); self.gate=SpeechGate()
+    def __init__(self,name='giga'):
+        self.engine=Engine(name=name); self.gate=SpeechGate()
     def reset(self):
         self.engine.reset(); self.gate.reset()
     def feed(self,raw):
@@ -125,7 +132,7 @@ class Giga:
     def close(self): pass
 
 def recognizer(name):
-    if name=='giga': return Giga()
+    if name in ('giga','dev','multi'): return Giga(name)
     if name!='tiny': raise ValueError('Unknown engine')
     if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
     from tiny_engine import Tiny
@@ -161,4 +168,4 @@ if __name__=='__main__':
                     count+=1
             t=time.perf_counter(); value=engine.feed(b'',True)
             print('context',ms,'first',first,'updates',count,'total',time.perf_counter()-start,'flush',time.perf_counter()-t,'rss',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//2**20,value,flush=True)
-    else: serve(recognizer('tiny' if '--tiny' in sys.argv else 'giga'))
+    else: serve(recognizer(next((m for m in ('tiny','dev','multi') if '--'+m in sys.argv),'giga')))

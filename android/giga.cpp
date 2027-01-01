@@ -48,11 +48,15 @@ struct Giga {
     vector<string> pieces;
     string text;
     vector<float> audio;
-    static constexpr int frames=32,hop=160,window=320,block=hop*frames,blank=1024;
+    static constexpr int frames=32,hop=160,window=320,block=hop*frames;
+    const bool multilingual;
+    const int blank,channels;
     // Fixed 20ms Hann DFT and 64 triangular mel filters at 16 kHz.
     float re[161][320],im[161][320],mel[64][161];
-    explicit Giga(const string& path):front(env,path+"/frontend.onnx",1),step(env,path+"/step.onnx",3),
-            decoder(env,path+"/decoder.onnx",1),joint(env,path+"/joint.onnx",1){
+    Giga(const string& path,bool dev,bool multi):front(env,path+"/frontend.onnx",1),step(env,path+"/step.onnx",3),
+            decoder(env,path+(dev?"/dev/decoder.onnx":"/decoder.onnx"),1),joint(env,path+(dev?"/dev/joint.onnx":"/joint.onnx"),1),
+            multilingual(multi),blank(multi?4026:1024),channels(multi?1024:768){
+        if(step.inputs.size()!=step.outputs.size()+(multi?2:1))throw runtime_error("graph layout");
         ifstream file(path+"/pieces.txt");string line;
         while(getline(file,line)){
             for(size_t p;(p=line.find("▁"))!=string::npos;)line.replace(p,3," ");
@@ -77,9 +81,14 @@ struct Giga {
         audio.clear();text.clear();f.clear();s.clear();d.clear();j.clear();
         f.push_back(tensor<float>({1,64,frames}));f.push_back(tensor<int64_t>({1}));zeros(front,f);
         s.emplace_back(nullptr);s.emplace_back(nullptr);s.push_back(tensor<int64_t>({1},frames/4));
-        s.push_back(tensor<int64_t>({1}));s.push_back(tensor<int64_t>({1}));zeros(step,s);
+        s.push_back(tensor<int64_t>({1}));s.push_back(tensor<int64_t>({1}));
+        if(multilingual){
+            if(step.names.at(5)!="language_vector")throw runtime_error("missing language input");
+            s.push_back(tensor<float>({1,32}));s.back().GetTensorMutableData<float>()[0]=1; // auto
+        }
+        zeros(step,s);
         d.emplace_back(nullptr);d.push_back(tensor<float>({1,1,320}));d.push_back(tensor<float>({1,1,320}));
-        j.push_back(tensor<float>({1,768,1}));j.push_back(tensor<float>({1,320,1}));predict(blank);
+        j.push_back(tensor<float>({1,channels,1}));j.push_back(tensor<float>({1,320,1}));predict(blank);
     }
     void process(int n){
         auto feat=f[0].GetTensorMutableData<float>();fill_n(feat,64*frames,0.f);
@@ -100,16 +109,19 @@ struct Giga {
         s[0]=std::move(pre[0]);s[1]=std::move(pre[1]);
         for(size_t i=2;i<f.size();i++)f[i]=std::move(pre[i]);
         auto encoded=step.run(s);
-        for(size_t i=3;i<s.size();i++)s[i]=std::move(encoded[i-1]);
+        s[3]=std::move(encoded[2]);s[4]=std::move(encoded[3]);
+        const size_t firstCache=multilingual?6:5;
+        for(size_t i=firstCache;i<s.size();i++)s[i]=std::move(encoded.at(i-firstCache+4));
         int64_t count=*encoded[1].GetTensorData<int64_t>();
         auto shape=encoded[0].GetTensorTypeAndShapeInfo().GetShape();
-        if(shape.size()!=3 || shape[1]!=768 || count>shape[2])throw runtime_error("encoder shape");
+        if(shape.size()!=3 || shape[1]!=channels || count>shape[2])throw runtime_error("encoder shape");
         const float* enc=encoded[0].GetTensorData<float>();
         for(int i=0;i<count;i++){
             auto frame=j[0].GetTensorMutableData<float>();
-            for(int k=0;k<768;k++)frame[k]=enc[k*shape[2]+i];
+            for(int k=0;k<channels;k++)frame[k]=enc[k*shape[2]+i];
             for(int r=0;r<10;r++){
                 auto result=joint.run(j);const float* scores=result[0].GetTensorData<float>();
+                if(result[0].GetTensorTypeAndShapeInfo().GetElementCount()!=size_t(blank+1))throw runtime_error("vocabulary size");
                 int token=max_element(scores,scores+blank+1)-scores;
                 if(token==blank)break;
                 text+=pieces[token];predict(token);
@@ -125,9 +137,9 @@ struct Giga {
 };
 }
 #define API(name) extern "C" JNIEXPORT name JNICALL
-API(jlong) Java_app_fnsquared_voice_Giga_openNative(JNIEnv* e,jclass,jstring path){
+API(jlong) Java_app_fnsquared_voice_Giga_openNative(JNIEnv* e,jclass,jstring path,jboolean dev,jboolean multi){
     const char* dir=e->GetStringUTFChars(path,nullptr);if(!dir)return 0;
-    Giga* g=nullptr;try {g=new Giga(dir);}catch(...){}
+    Giga* g=nullptr;try {g=new Giga(dir,dev,multi);}catch(...){}
     e->ReleaseStringUTFChars(path,dir);return reinterpret_cast<jlong>(g);
 }
 API(jboolean) Java_app_fnsquared_voice_Giga_resetNative(JNIEnv*,jclass,jlong id){

@@ -11,6 +11,7 @@ cp vendor/tiny/{LICENSE,NOTICE.txt,en-ru-uk.tzf,tinypar.tpar,silero_vad.onnx} "$
 "${RUSTC:-rustc}" --edition=2024 --crate-name tinyasr --crate-type staticlib --cfg 'feature="std"' --cfg 'feature="c-api"' -C opt-level=3 -C panic=abort --target aarch64-linux-android "$TINY/src/lib.rs" -o "$D/libtinyasr.a"
 "$LLVM/aarch64-linux-android28-clang" -shared -fPIC -O3 -Wl,-z,max-page-size=16384,--exclude-libs,ALL,--no-undefined,-soname,libfnvoice.so -s -I"$TINY/include" android/bridge.c "$D/libtinyasr.a" -ldl -llog -lunwind -lm -o "$D/lib/arm64-v8a/libfnvoice.so"
 source android/giga.sh
+python3 -IB models/prepare.py "$D/assets/dev" "$D/assets/pieces.txt"
 cp -R android/res "$D/res"
 python3 android/softkeyboard/layouts.py "$D/res/xml"
 cp android/softkeyboard/LICENSE "$D/assets/AOSP-LICENSE.txt"

@@ -1,5 +1,5 @@
 """Build from the project root using Python 3.12. Weights stay outside Git."""
-import hashlib,json,os,shutil,subprocess,tarfile,zipfile
+import hashlib,json,os,shutil,subprocess,sys,tarfile,zipfile
 from pathlib import Path
 
 cache=Path('vendor/windows'); cache.mkdir(parents=True,exist_ok=True)
@@ -44,7 +44,8 @@ import runpy
 (out/'tiny').mkdir()
 for name in ('LICENSE','NOTICE.txt','tinyasr.dll','en-ru-uk.tzf','tinypar.tpar','silero_vad.onnx'):
     shutil.copy(Path('vendor/tiny')/name,out/'tiny')
-for name in ['src/streaming.py','src/tiny_engine.py','windows/app.py','windows/live.py','windows/shortcut.py','windows/updates.py','windows/README.md']: shutil.copy(name,out)
+subprocess.run([sys.executable,'models/prepare.py',str(out/'dev'),str(out/'model/pieces.txt')],check=True)
+for name in ['src/catalog.py','src/streaming.py','src/tiny_engine.py','windows/app.py','windows/live.py','windows/shortcut.py','windows/updates.py','windows/README.md']: shutil.copy(name,out)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'live.dll'),'windows/live.c','-luser32','-lgdi32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-municode','-o',str(out/'replace.exe'),'windows/replace.c','-luser32'],check=True)
 subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','x86_64-windows-gnu','-Os','-s','-shared','-o',str(out/'shortcut.dll'),'windows/shortcut.c','-luser32'],check=True)

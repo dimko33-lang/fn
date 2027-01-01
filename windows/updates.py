@@ -6,8 +6,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 FEED=b'https://raw.githubusercontent.com/dimko33-lang/fn/main/updates/windows-small.xml'
 PUBLIC_KEY=b'ogk9U+RPac/ktLWZqIt7G9rD7jxCAML+bLjKwTOo+PY='
-BUILD=25
-VERSION='3.6'
+BUILD=26
+VERSION='3.7'
 
 # WinSparkle authenticates the whole archive, including this reuse manifest.
 # Only copy files named by the signed release, never overlay an installation tree.

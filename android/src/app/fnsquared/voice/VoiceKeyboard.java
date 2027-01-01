@@ -23,8 +23,17 @@ public final class VoiceKeyboard extends InputMethodService {
     private static final int SURFACE=0xff29292e;
     private Button gigaKey,tinyKey;
     private boolean giga,switching,destroyed;
+    private String primary="Giga";
+    private void syncSelection(){
+        if(switching)return;
+        String name=Models.variant(this);
+        boolean useGiga=getSharedPreferences("mode",0).getBoolean("giga",false);
+        if(!primary.equals(name) || useGiga!=giga){
+            primary=name;giga=useGiga;warmAttempted=false;
+        }
+    }
     @Override public void onCreate(){
-        super.onCreate();giga=getSharedPreferences("mode",0).getBoolean("giga",false);
+        super.onCreate();syncSelection();
         getSharedPreferences("mode",0).registerOnSharedPreferenceChangeListener(gainListener);
     }
     private void style(Button key,boolean active,String label){
@@ -55,7 +64,7 @@ public final class VoiceKeyboard extends InputMethodService {
         startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
     }
     private void modelsUI(){
-        style(gigaKey,giga,"Giga");style(tinyKey,!giga,"Tiny");
+        style(gigaKey,giga,primary);style(tinyKey,!giga,"Tiny");
         boolean ready=run==null && !switching && !destroyed;
         for(ImageButton key:new ImageButton[]{chatKey,updatesKey,settingsKey}){key.setEnabled(ready);key.setAlpha(ready?1f:0.4f);}
     }
@@ -72,10 +81,10 @@ public final class VoiceKeyboard extends InputMethodService {
     private void select(boolean next){
         if(dismissMarks())return;
         if(run!=null || switching || warming || next==giga || destroyed)return;
-        switching=true;giga=next;idle();
+        switching=true;giga=next;idle();String name=primary;
         worker.execute(()->{
             try{
-                openModel(next);
+                openModel(next,name);
                 ui.post(()->{if(!destroyed){switching=false;getSharedPreferences("mode",0).edit().putBoolean("giga",next).apply();idle();}});
             }catch(Exception|LinkageError failure){
                 releaseModel();
@@ -87,14 +96,14 @@ public final class VoiceKeyboard extends InputMethodService {
     private void warm(){
         if(mic==null || warmAttempted || switching || destroyed || !allowed || checkSelfPermission(RECORD_AUDIO)!=0)return;
         warmAttempted=warming=true;
-        boolean next=giga;
+        boolean next=giga;String name=primary;
         worker.execute(()->{
             android.content.SharedPreferences prefs=getSharedPreferences("mode",0);
             // If Android killed us inside native loading, don't loop on each keyboard opening.
-            String guard=next?"loadingGiga":"loadingTiny";
+            String guard=next?"loading"+name:"loadingTiny";
             if(!prefs.getBoolean(guard,false) && prefs.edit().putBoolean(guard,true).commit()){
                 try{
-                    openModel(next);
+                    openModel(next,name);
                     prefs.edit().remove(guard).apply();
                 }catch(Exception|LinkageError failure){releaseModel();}
             }
@@ -102,11 +111,11 @@ public final class VoiceKeyboard extends InputMethodService {
         });
     }
     private void releaseModel(){prepared=false;if(engine!=null){engine.close();engine=null;}}
-    private void openModel(boolean useGiga) throws IOException {
-        if(engine!=null && (engine instanceof Giga)!=useGiga)releaseModel();
+    private void openModel(boolean useGiga,String name) throws IOException {
+        if(engine!=null && ((engine instanceof Giga)!=useGiga || (useGiga && !name.equals(((Giga)engine).variant))))releaseModel();
         if(prepared)return;
-        if(engine==null)engine=useGiga?new Giga():new Engine();
-        engine.open(models(useGiga));prepared=true;
+        if(engine==null)engine=useGiga?new Giga(name):new Engine();
+        engine.open(models(useGiga,name));prepared=true;
     }
     private Typing typing;
     private ImageButton mic;
@@ -115,10 +124,11 @@ public final class VoiceKeyboard extends InputMethodService {
     private static final class Run {
         final InputConnection field;
         final boolean giga;
+        final String variant;
         volatile boolean stop,cancel;
         boolean started;
         String shown="",prefix="";
-        Run(InputConnection f,boolean g){field=f;giga=g;}
+        Run(InputConnection f,boolean g,String name){field=f;giga=g;variant=name;}
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private void action(int image,String name,int color,boolean enabled){
@@ -183,7 +193,7 @@ public final class VoiceKeyboard extends InputMethodService {
         return v!=InputType.TYPE_TEXT_VARIATION_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
     }
     @Override public void onStartInput(EditorInfo e,boolean restart){super.onStartInput(e,restart);dismissMarks();cancel();allowed=safe(e);}
-    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);warm();idle();}
+    @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);syncSelection();warm();idle();}
     @Override public void onFinishInputView(boolean finishing){cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
     @Override public void onFinishInput(){dismissMarks();cancel();super.onFinishInput();}
     @Override public void onWindowHidden(){dismissMarks();cancel();super.onWindowHidden();}
@@ -215,7 +225,7 @@ public final class VoiceKeyboard extends InputMethodService {
         }
         if(checkSelfPermission(RECORD_AUDIO)!=0){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
         InputConnection field=getCurrentInputConnection();if(field==null || !safe(getCurrentInputEditorInfo()))return;
-        Run r=new Run(field,giga);run=r;modelsUI();
+        Run r=new Run(field,giga,primary);run=r;modelsUI();
         action(R.drawable.stop,"Подготовка · отменить",0xffb5caff,true);mic.setKeepScreenOn(true);
         worker.execute(()->record(r));
     }
@@ -239,9 +249,17 @@ public final class VoiceKeyboard extends InputMethodService {
         Run r=run;
         if(r!=null && (ns!=ne || (!r.shown.isEmpty() && (end<0 || ne!=end)))){cancel();idle();}
     }
-    private File models(boolean useGiga) throws IOException {
+    private File models(boolean useGiga,String variant) throws IOException {
+        if(useGiga && variant.equals("Multi")){
+            if(!MultiPack.installed(getNoBackupFilesDir()))throw new IOException();
+            return new File(getNoBackupFilesDir(),MultiPack.ID);
+        }
         File dir=new File(getNoBackupFilesDir(),useGiga?"giga-v4-int8-1":"tiny-v1");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
         String[] files=useGiga?new String[]{"frontend.onnx","step.onnx","decoder.onnx","joint.onnx","pieces.txt"}:new String[]{"en-ru-uk.tzf","silero_vad.onnx","tinypar.tpar"};
+        if(useGiga && variant.equals("Dev")){
+            File dev=new File(dir,"dev");if(!dev.isDirectory()&&!dev.mkdirs())throw new IOException();
+            files=new String[]{"frontend.onnx","step.onnx","dev/decoder.onnx","dev/joint.onnx","pieces.txt"};
+        }
         for(String name:files){
             File out=new File(dir,name);if(out.isFile())continue;
             File tmp=new File(dir,name+".tmp");
@@ -264,11 +282,11 @@ public final class VoiceKeyboard extends InputMethodService {
             CharSequence before=r.field.getTextBeforeCursor(1,0);
             if(r.cancel)return;
             if(before!=null && before.length()>0 && !Character.isWhitespace(before.charAt(0)) && "([{«".indexOf(before.charAt(0))<0)r.prefix=" ";
-            error=r.giga?"Не удалось открыть GigaAM":"Не удалось открыть TinyASR";
-            try{openModel(r.giga);}catch(Exception|LinkageError failure){releaseModel();throw failure;}
+            error="Не удалось открыть "+(r.giga?r.variant:"TinyASR")+". Выберите другую модель.";
+            try{openModel(r.giga,r.variant);}catch(Exception|LinkageError failure){releaseModel();throw failure;}
             if(r.cancel)return;
             prepared=false;consumed=true;
-            getSharedPreferences("mode",0).edit().remove(r.giga?"loadingGiga":"loadingTiny").apply();
+            getSharedPreferences("mode",0).edit().remove(r.giga?"loading"+r.variant:"loadingTiny").apply();
             error="Микрофон недоступен · проверьте разрешение";
             int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IOException();

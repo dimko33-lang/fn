@@ -121,18 +121,64 @@ struct FnGesture {
     var busy = false
     private let updates = Updates()
     private var modelItems=[NSMenuItem]()
+    private let removeItem=NSMenuItem(title:"Удалить Multi с диска…",action:#selector(manageMulti(_:)),keyEquivalent:"")
+    private var managing=false
+    private func refreshModels(){
+        let installed=SpeechModel.installed
+        for (entry,model) in zip(modelItems,SpeechModel.allCases){
+            entry.state = model == SpeechModel.current ? .on : .off
+            entry.title = model == .multi && !installed ? "Скачать Multi · 21 язык · 802 МБ…" : model.title
+        }
+        removeItem.isHidden = !installed || SpeechModel.current == .multi
+    }
+    @objc func manageMulti(_ item:NSMenuItem){
+        guard !managing && !busy && recorder == nil else { NSSound.beep();return }
+        let remove=item===removeItem
+        guard !remove || SpeechModel.current != .multi else {return}
+        let alert=NSAlert();alert.messageText=remove ? "Удалить GigaAM Multi?" : "Скачать GigaAM Multi?"
+        alert.informativeText=remove ? "Освободится около 802 МБ. Встроенные модели останутся." : "21 язык, включая русский. 802 МБ с Hugging Face (ONNX: Tdhdcd). После загрузки выберите Multi в меню «Модель»."
+        alert.addButton(withTitle:remove ? "Удалить" : "Скачать");alert.addButton(withTitle:"Отмена")
+        guard alert.runModal() == .alertFirstButtonReturn, !busy, recorder == nil else {return}
+        managing=true;item.title=remove ? "Удаляю Multi…" : "Загружаю Multi…"
+        DispatchQueue.global(qos:.utility).async {
+            var ok=false
+            do {
+                let p=try Worker.python(), pipe=Pipe()
+                guard let script=Bundle.main.url(forResource:"catalog",withExtension:"py") else {throw Failure("Нет каталога")}
+                p.arguments=["-IB",script.path,remove ? "remove":"download"]
+                p.standardOutput=pipe;p.standardError=FileHandle.nullDevice
+                try p.run()
+                while true {
+                    let data=pipe.fileHandleForReading.availableData
+                    if data.isEmpty {break}
+                    if let n=String(decoding:data,as:UTF8.self).split(separator:"\n").last.flatMap({Int($0)}) {
+                        DispatchQueue.main.async {self.modelItems.last?.title="Загружаю Multi · \(n)%"}
+                    }
+                }
+                p.waitUntilExit();ok=p.terminationStatus==0
+            }catch{}
+            let success=ok
+            DispatchQueue.main.async {
+                self.managing=false;self.removeItem.title="Удалить Multi с диска…";self.refreshModels()
+                if !success {let a=NSAlert();a.messageText="Не удалось изменить каталог Multi";a.informativeText="Проверьте сеть и свободное место.";a.runModal()}
+            }
+        }
+    }
     @objc func selectModel(_ item:NSMenuItem) {
         guard !busy && recorder == nil else { NSSound.beep();return }
         guard item.state != .on else {return}
-        let tiny=item.tag==1
+        let model=SpeechModel.allCases[item.tag]
+        if model == .multi {
+            guard !managing else {return}
+            if !SpeechModel.installed {manageMulti(item);return}
+        }
         busy=true;show("Загрузка модели…", "Fn² …")
-        speech.select(tiny:tiny) { [weak self] ok in
+        speech.select(model:model) { [weak self] ok in
             DispatchQueue.main.async {
                 guard let self else {return}
                 self.busy=false
                 if ok {
-                    UserDefaults.standard.set(tiny,forKey:"useTiny")
-                    for entry in self.modelItems {entry.state = entry.tag==item.tag ? .on : .off}
+                    model.save();self.refreshModels()
                 }
                 self.show(ok ? "Модель: " + item.title : "Ошибка загрузки. Оставлена прежняя модель.")
             }
@@ -223,12 +269,11 @@ struct FnGesture {
         }
         menu.addItem(withTitle:"Способ ввода",action:nil,keyEquivalent:"").submenu=modes
         let models=NSMenu()
-        for (index,title) in ["GigaAM v4", "TinyASR · Telegram"].enumerated() {
-            let item=models.addItem(withTitle:title,action:#selector(selectModel(_:)),keyEquivalent:"")
-            item.tag=index;item.target=self
-            item.state = (index==1)==UserDefaults.standard.bool(forKey:"useTiny") ? .on : .off
-            modelItems.append(item)
+        for (index,model) in SpeechModel.allCases.enumerated() {
+            let item=models.addItem(withTitle:model.title,action:#selector(selectModel(_:)),keyEquivalent:"")
+            item.tag=index;item.target=self;modelItems.append(item)
         }
+        removeItem.target=self;models.addItem(removeItem);refreshModels()
         menu.addItem(withTitle:"Модель",action:nil,keyEquivalent:"").submenu=models
         menu.addItem(withTitle:"Назначить клавишу…",action:#selector(selectShortcut),keyEquivalent:"").target = self
         menu.addItem(.separator())
@@ -246,12 +291,16 @@ struct FnGesture {
     }
     func applicationDidFinishLaunching(_ note:Notification) {
         setupMenu()
-        updates.start { [weak self] in self?.busy == true || self?.recorder != nil }
+        updates.start { [weak self] in self?.busy == true || self?.managing == true || self?.recorder != nil }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self,selector:#selector(otherExited(_:)),name:NSWorkspace.didTerminateApplicationNotification,object:nil)
         center.addObserver(self,selector:#selector(wake(_:)),name:NSWorkspace.didWakeNotification,object:nil)
         speech.preload { [weak self] loaded in
-            if !loaded { DispatchQueue.main.async { self?.show("Не удалось загрузить модель", "Fn² !") } }
+            if !loaded { DispatchQueue.main.async {
+                guard let self else {return}
+                if SpeechModel.current == .multi && !self.busy && self.recorder == nil {self.selectModel(self.modelItems[0])}
+                else {self.show("Не удалось загрузить модель", "Fn² !")}
+            }}
         }
         enable()
     }
@@ -513,7 +562,7 @@ if CommandLine.arguments.contains("--focus-test") {
         Manuscript.check(); DictationPanel.check(voice)
     }
 } else if CommandLine.arguments.count == 3 && ["--test","--live-test","--native-test","--native-live-test"].contains(CommandLine.arguments[1]) {
-    UserDefaults.standard.setVolatileDomain(["useTiny":ProcessInfo.processInfo.environment["FN_TEST_MODEL"]=="tiny"],forName:UserDefaults.argumentDomain)
+    UserDefaults.standard.setVolatileDomain(["speechModel":ProcessInfo.processInfo.environment["FN_TEST_MODEL"] ?? "giga","useTiny":ProcessInfo.processInfo.environment["FN_TEST_MODEL"]=="tiny"],forName:UserDefaults.argumentDomain)
     let decoder = Speech(), flag = CommandLine.arguments[1]
     try replay(URL(fileURLWithPath:CommandLine.arguments[2]),live:flag.contains("live-test"),speech:decoder)
 } else {

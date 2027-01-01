@@ -1,0 +1,13 @@
+{
+  "id": "multi-v2-int8-1",
+  "url": "https://huggingface.co/Tdhdcd/gigaam-multilingual-v2-rnnt-stream-int8-onnx/resolve/286bde65b08e42a7219a9c46b0dc4f7636703fa1/gigaam-multilingual-v2-rnnt-stream-int8.tar",
+  "size": 801853440,
+  "sha256": "006c5ea1cc30d14e89745f9395b5ee6fcd4b0bf0296dad5d4f2750b95ee55e96",
+  "files": [
+    ["frontend.onnx",8688958,"c4e85b42315dce85fd0edb2284783d2842e6ba6dc510cabd5b8b167399e108bd"],
+    ["step.onnx",777795412,"4dc80613ab8e6a1591c05de63450fd991b8388be4a2decc958136741f7788ef9"],
+    ["decoder.onnx",8442532,"700cb6ba63077e27810a5f686c610063109684f24f72cba880beacac771a338d"],
+    ["joint.onnx",6895188,"da60fae34213c6da2c747c7baeef693747994c2b0c71bc575925261fbdc90085"],
+    ["pieces.txt",21370,"dd87314ceb43216f9f81eb5bf9634bee4c81245ef8c2c20ed33b979902da4c62"]
+  ]
+}

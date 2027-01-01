@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
         box.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(box);setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         label("Fn²   /   Настройки",25,0xff97f0ce);
+        button("Модели · Giga, Tiny, Dev, Multi",v->startActivity(new Intent(this,Models.class)));
         SharedPreferences prefs=getSharedPreferences("mode",0);
         gain=new Switch(this);gain.setText(R.string.gain_hint);gain.setTextSize(18);gain.setMinHeight(dp(54));
         gain.setChecked(prefs.getBoolean(MicInput.KEY,false));
@@ -47,7 +48,7 @@ public final class MainActivity extends Activity {
         label("Нажмите облачко рядом с Tiny и расскажите Никите в Telegram, что вам неудобно в клавиатуре или диктовке. Например: «Хочу ставить скобки, не меняя раскладку». Так появилась панель знаков под точкой. Когда выйдет новая версия, нажмите круговую стрелку и попробуйте изменение.",16,0xffc7cfdf);
         label("Проверка",20,0xff97f0ce);
         EditText test=new EditText(this);test.setHint("Коснитесь здесь и нажмите на микрофон");test.setMinLines(3);test.setGravity(Gravity.TOP);test.setSaveEnabled(false);box.addView(test);
-        label("Слева над буквами выберите Giga или Tiny. Подсветка показывает активную модель. Модель готовится при открытии клавиатуры. Можно сразу нажать микрофон. Голубой круг с квадратом — подготовка, оранжевый — говорите. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
+        label("Слева над буквами выберите Giga, Dev или Multi, справа от неё — Tiny. Настроить первую кнопку можно в разделе «Модели». Подсветка показывает активную модель. Модель готовится при открытии клавиатуры. Можно сразу нажать микрофон. Голубой круг с квадратом — подготовка, оранжевый — говорите. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
         if(android.os.Build.VERSION.SDK_INT>=30)button("Почему закрывалась Fn²?",v->showExits());
         button("Настройки приложения",v->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName()))));
         button("Поговорить с Никитой…",v->Links.chat(this));

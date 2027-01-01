@@ -1,10 +1,35 @@
 import AVFoundation
 import Foundation
 
+enum SpeechModel:String, CaseIterable {
+    case giga,tiny,dev,multi
+    var title:String {
+        switch self {
+        case .giga:return "GigaAM v4"
+        case .tiny:return "TinyASR · Telegram"
+        case .dev:return "GigaAM Dev · ИТ-термины"
+        case .multi:return "GigaAM Multi · 21 язык"
+        }
+    }
+    static var installed:Bool {
+        let path=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/FnSquared/Models/multi-v2-int8-1/ready")
+        return FileManager.default.fileExists(atPath:path.path)
+    }
+    static var current:SpeechModel {
+        let prefs=UserDefaults.standard
+        let model=SpeechModel(rawValue:prefs.string(forKey:"speechModel") ?? "") ?? (prefs.bool(forKey:"useTiny") ? .tiny : .giga)
+        return model == .multi && !installed ? .giga : model
+    }
+    func save(){
+        UserDefaults.standard.set(rawValue,forKey:"speechModel")
+        UserDefaults.standard.set(self == .tiny,forKey:"useTiny")
+    }
+}
+
 // All worker requests run on one serial queue, never on the audio thread.
 final class Worker {
-    let tiny:Bool
-    init(tiny:Bool) { self.tiny=tiny }
+    let model:SpeechModel
+    init(model:SpeechModel) { self.model=model }
     private var process: Process?
     private var input: FileHandle?
     private var output: FileHandle?
@@ -14,10 +39,8 @@ final class Worker {
         process = nil; input = nil; output = nil
     }
     deinit { close() }
-    func start() throws {
-        if process?.isRunning == true { return }
-        close()
-        let p = Process(), to = Pipe(), from = Pipe()
+    static func python() throws -> Process {
+        let p=Process()
         guard let resources = Bundle.main.resourceURL else { throw Failure("Нет ресурсов Fn²") }
         #if arch(arm64)
         let arch = "arm64"
@@ -28,8 +51,14 @@ final class Worker {
         p.executableURL = runtime.appendingPathComponent("python/bin/python3.12")
         p.environment = ["TRANSCRIBE_LIBRARY":runtime.appendingPathComponent("libtranscribe.dylib").path,
                          "PATH":"/usr/bin:/bin", "LANG":"en_US.UTF-8"]
+        return p
+    }
+    func start() throws {
+        if process?.isRunning == true { return }
+        close()
+        let p=try Worker.python(), to=Pipe(), from=Pipe()
         guard let script = Bundle.main.url(forResource:"streaming",withExtension:"py") else { throw Failure("Нет модуля диктовки") }
-        p.arguments = ["-IB",script.path] + (tiny ? ["--tiny"] : [])
+        p.arguments = ["-IB",script.path,"--"+model.rawValue]
         p.standardInput = to; p.standardOutput = from; p.standardError = FileHandle.nullDevice
         try p.run(); process = p; input = to.fileHandleForWriting; output = from.fileHandleForReading
         guard try reply()[0] == "ready" else { throw Failure("Ошибка загрузки модели") }
@@ -63,10 +92,10 @@ final class Worker {
 
 final class Speech {
     let queue = DispatchQueue(label:"FnVoice2.decoder",qos:.userInitiated)
-    private var worker = Worker(tiny:UserDefaults.standard.bool(forKey:"useTiny"))
-    func select(tiny:Bool, done:@escaping(Bool)->Void) {
+    private var worker = Worker(model:SpeechModel.current)
+    func select(model:SpeechModel, done:@escaping(Bool)->Void) {
         queue.async {
-            let next=Worker(tiny:tiny)
+            let next=Worker(model:model)
             do {
                 try next.start()
                 self.worker.close(); self.worker=next; done(true)

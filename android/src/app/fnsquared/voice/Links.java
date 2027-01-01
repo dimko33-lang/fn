@@ -26,7 +26,7 @@ final class Links {
         Toast.makeText(context,"Fn² "+version(context)+". Для небольших обновлений установите «Fn² Обновления».",Toast.LENGTH_LONG).show();
         open(context,ANDROID);
     }
-    private static void open(Context context,String link){
+    static void open(Context context,String link){
         Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(link));
         if(!(context instanceof Activity))intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { context.startActivity(intent); }

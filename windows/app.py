@@ -70,13 +70,23 @@ def run():
     user.SetForegroundWindow.argtypes=[w.HWND]
     pref=Path(os.environ['LOCALAPPDATA'])/'FnSquared'/'tiny'
     direct_pref=pref.with_name('direct'); direct_mode=direct_pref.exists(); direct=None
+    import catalog
+    selection=pref.with_name('model.txt')
+    labels={'giga':'GigaAM v4','tiny':'TinyASR · Telegram','dev':'GigaAM Dev · ИТ-термины','multi':'GigaAM Multi · 21 язык'}
     model='tiny' if pref.exists() else 'giga'
-    labels={'giga':'GigaAM v4','tiny':'TinyASR · Telegram'}
-    engine=recognizer(model)
+    if selection.is_file():
+        saved=selection.read_text(encoding='ascii',errors='ignore').strip()
+        if saved in labels:model=saved
+    try: engine=recognizer(model)
+    except Exception:
+        if model not in ('dev','multi'):raise
+        model='giga';engine=recognizer(model)
+    downloading=False;progress=0
     if '--smoke' in sys.argv:
         assert c.sizeof(Key)==40 and c.sizeof(Focus)==72
         assert valid(RIGHT,0) and valid(CAPS,0) and valid(119,0) and valid(32,3) and not valid(65,0)
         for name in labels:
+            if name=='multi' and not catalog.installed():continue
             test=recognizer(name); audio,results=queue.Queue(),queue.Queue()
             for _ in range(10): audio.put(bytes(3200))
             audio.put(None); decode(test,audio,results); test.close()
@@ -88,6 +98,14 @@ def run():
     def enqueue(action):
         def handler(icon,item): events.put((action,None))
         return handler
+    def fetch_multi():
+        try:
+            catalog.download(lambda p: events.put(('progress',p)) if p%5==0 else None)
+            events.put(('downloaded',True))
+        except Exception:events.put(('downloaded',False))
+    def multi_title(item):
+        if downloading:return f'Загружаю Multi · {progress}%'
+        return labels['multi'] if catalog.installed() else 'Скачать Multi · 21 язык · 802 МБ…'
     def copy():
         if not last: return
         import tkinter as tk
@@ -103,7 +121,10 @@ def run():
             pystray.MenuItem('Прямо в поле',enqueue('direct'),radio=True,checked=lambda item:direct_mode))),
         pystray.MenuItem('Модель',pystray.Menu(
             pystray.MenuItem(labels['giga'],enqueue('giga'),radio=True,checked=lambda item:model=='giga'),
-            pystray.MenuItem(labels['tiny'],enqueue('tiny'),radio=True,checked=lambda item:model=='tiny'))),
+            pystray.MenuItem(labels['tiny'],enqueue('tiny'),radio=True,checked=lambda item:model=='tiny'),
+            pystray.MenuItem(labels['dev'],enqueue('dev'),radio=True,checked=lambda item:model=='dev'),
+            pystray.MenuItem(multi_title,enqueue('multi'),radio=True,checked=lambda item:model=='multi',enabled=lambda item:not downloading),
+            pystray.MenuItem('Удалить Multi с диска…',enqueue('remove_multi'),visible=lambda item:catalog.installed() and model!='multi'))),
         pystray.MenuItem('Назначить клавишу…',enqueue('choose')),
         pystray.MenuItem('Скопировать последнюю диктовку',enqueue('copy')),
         pystray.MenuItem('Проверить обновления…',enqueue('update')),
@@ -135,14 +156,29 @@ def run():
                     direct_mode=action=='direct';icon.update_menu()
                 except OSError: icon.notify('Не удалось записать настройки.')
                 continue
+            if action=='progress':
+                progress=value;icon.update_menu();continue
+            if action=='downloaded':
+                downloading=False;icon.update_menu()
+                icon.notify('Multi загружена. Выберите её в меню «Модель».' if value else 'Не удалось скачать Multi. Проверьте сеть и свободное место.');continue
+            if action=='remove_multi' or (action=='multi' and not catalog.installed()):
+                if busy or downloading or model=='multi':continue
+                remove=action=='remove_multi'
+                prompt='Удалить Multi и освободить 802 МБ?' if remove else 'Скачать GigaAM Multi · 21 язык (802 МБ) с Hugging Face? ONNX: Tdhdcd.'
+                if user.MessageBoxW(None,prompt,'Fn²',0x10024)!=6:continue
+                if remove:
+                    try: catalog.remove()
+                    except OSError: icon.notify('Не удалось удалить Multi.')
+                else:
+                    progress=0;downloading=True;threading.Thread(target=fetch_multi,daemon=True).start()
+                icon.update_menu();continue
             if action in labels:
                 if busy: icon.notify('Сначала завершите диктовку.'); continue
                 if action==model or not updates.enter(): continue
                 try:
                     next_engine=recognizer(action)
                     pref.parent.mkdir(parents=True,exist_ok=True)
-                    if action=='tiny': pref.touch()
-                    else: pref.unlink(missing_ok=True)
+                    tmp=selection.with_suffix('.tmp');tmp.write_text(action,encoding='ascii');tmp.replace(selection)
                     engine.close();engine=next_engine;model=action;icon.update_menu()
                     icon.notify('Выбрана модель: '+labels[model])
                 except Exception: icon.notify('Ошибка смены модели.')
