@@ -1,20 +1,24 @@
 {
-  "build": 10,
-  "version": "0.6.0",
-  "tag": "android-v0.6.0-alpha.10",
-  "sha256": "197ab0ce6f9538ea3d9f2e24b8eebc066dad086a9bc547fcfb547a6186c33568",
+  "build": 11,
+  "version": "0.6.1",
+  "tag": "android-v0.6.1-alpha.11",
+  "sha256": "cb958d49b8fede8cc1ac2252be0a9577129a53b2d8fe6ceb806be8ab9bee61af",
   "patches": {
     "7": {
-      "size": 863182,
-      "sha256": "7fb250a9946c21eb2cf13eddf71eda81d89e868a4360db18f06d99266a106a26"
+      "size": 864177,
+      "sha256": "e347941e7911871ef16f49c0a62708fa0ec36bca58c154e998984bc4d2c51abf"
     },
     "8": {
-      "size": 38034,
-      "sha256": "15161b76d63485bfd54402a206a547f8825c2f3c1a84e0c883669778b2cba346"
+      "size": 38978,
+      "sha256": "1c8b226fc96c3ab7621a3e3c987a6430c3737a2ff92e7098d8ca5123381d0d7f"
     },
     "9": {
-      "size": 38031,
-      "sha256": "a525753a7c51420ff3f9566fa51f31f69268cd795fda80ac025d2d65bb17e7d9"
+      "size": 38977,
+      "sha256": "7b891ef24979b56fd5fab23f8cff52799a66e13514d3440b50efd807c15130bc"
+    },
+    "10": {
+      "size": 38978,
+      "sha256": "5deb37c8a9872f826e6d66f99074f507e161506308078dda398855c12911aa60"
     }
   }
 }
