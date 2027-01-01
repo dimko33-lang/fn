@@ -5,18 +5,18 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Fn²</title>
         <sparkle:bundleIdentifier>app.fnsquared.preview</sparkle:bundleIdentifier>
         <item>
-            <title>3.5.5</title>
-            <pubDate>Fri, 01 Jan 2027 17:33:18 +0300</pubDate>
-            <sparkle:version>28</sparkle:version>
-            <sparkle:shortVersionString>3.5.5</sparkle:shortVersionString>
+            <title>3.6</title>
+            <pubDate>Fri, 01 Jan 2027 20:37:45 +0300</pubDate>
+            <sparkle:version>29</sparkle:version>
+            <sparkle:shortVersionString>3.6</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-macos-universal.zip" length="307114951" type="application/octet-stream" sparkle:edSignature="k3HBVBimVZlDXEBuKUfxigEd0QEeYlJfP/YvKKs6F3P5PWJtYxLKwlTPC11l5E1aG8NhJciAtG+Ffq6AEvE/Aw=="></enclosure>
+            <enclosure url="https://github.com/dimko33-lang/fn/releases/download/v3.6-preview.29/fn-macos-universal.zip" length="312670035" type="application/octet-stream" sparkle:edSignature="rYGzkj63mVaW/2aPfrzOZQ5+bpx8oQbKoC+iBsn613HHpl8MhsoXWIHpTdqXQBJyx00iJxTP9rkUgZP86AgBAA=="></enclosure>
             <sparkle:deltas>
-                <enclosure url="https://github.com/dimko33-lang/fn/releases/download/v3.5.5-preview.28/fn-mac-27-28.delta" sparkle:deltaFrom="27" length="44578" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976320" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Whz3sB+z7w3Yc8Sz1mvdZxtwKWx3p9hMxGEDVU7XuNv46tY9b0/kQe662bk3LfbqyqwvHVhYZrAfh7qCW84iDw=="></enclosure>
+                <enclosure url="https://github.com/dimko33-lang/fn/releases/download/v3.6-preview.29/fn-mac-28-29.delta" sparkle:deltaFrom="28" length="4579318" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976320" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="EI16G2R2SKZHL2Lc0qyneF3DH70uvOKJO713XBgbx13xuVqYcYoQS072x6UgsIBMCW15L20v3TL/OPfCEcCJCg=="></enclosure>
             </sparkle:deltas>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: RO4/3aAFlx9APCj07Vr+O1PaHQiHVOOxW/uQQ9mqtsYn4j07ZnU0y0gs9+XIA5sUy2+SrqxK2NVKBzE6ejywAQ==
-length: 1632
+edSignature: 6Gxkt4aDRkYblOte7xEAPgmqOiI8z7glC5/R8uw2p/4kQw02QTBNQpKUNaTdEhgxJbv0bSNvkTVKKejLlgO6Cg==
+length: 1626
 -->
