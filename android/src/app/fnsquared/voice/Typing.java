@@ -12,7 +12,7 @@ import android.text.InputType;
 
 final class Typing implements KeyboardView.OnKeyboardActionListener {
     private final VoiceKeyboard service;
-    final KeyboardView view;
+    final KeySurface view;
     private final Keyboard ru,en,symbols,extra;
     private boolean english,shift;
     private static final int LANGUAGE=-101;
@@ -27,7 +27,7 @@ final class Typing implements KeyboardView.OnKeyboardActionListener {
     }
     private Keyboard letters(){return english?en:ru;}
     void reset(EditorInfo e){
-        shift=false;
+        view.dismissMarks();shift=false;
         int type=e==null?0:e.inputType&InputType.TYPE_MASK_CLASS;
         display(type==InputType.TYPE_CLASS_NUMBER || type==InputType.TYPE_CLASS_PHONE || type==InputType.TYPE_CLASS_DATETIME?symbols:letters());
     }

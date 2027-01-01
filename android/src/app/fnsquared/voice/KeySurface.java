@@ -5,6 +5,7 @@ import android.graphics.*;
 import android.inputmethodservice.Keyboard;
 import android.inputmethodservice.KeyboardView;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 
 /** AOSP manages touch, accessibility and repeat. Draw the caps inside their full hit targets. */
 public final class KeySurface extends KeyboardView {
@@ -14,6 +15,8 @@ public final class KeySurface extends KeyboardView {
     private final float d;
     private final boolean tablet;
     private Typing typing;
+    private final Punctuation marks=new Punctuation();
+    private boolean captureMarks;
     public KeySurface(Context c,AttributeSet attrs){
         super(c,attrs);d=getResources().getDisplayMetrics().density;
         tablet=getResources().getConfiguration().smallestScreenWidthDp>=600;
@@ -22,10 +25,55 @@ public final class KeySurface extends KeyboardView {
     void attach(Typing t){typing=t;}
     @Override protected boolean onLongPress(Keyboard.Key k){
         int code=k.codes[0];
+        if(code=='.'){
+            marks.show(getWidth(),d,k.x,k.y,k.width,k.height);
+            if(!marks.visible())return false;
+            captureMarks=true;invalidate();
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            announceForAccessibility("Знаки препинания. Проведите к знаку или коснитесь его.");
+            return true; // KeyboardView suppresses the original period
+        }
         if(code=='е'||code=='ь'){
             typing.onKey(code=='е'?'ё':'ъ',null);performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return true;
         }
-        return false; // no popup keyboards; only the two substitutions above
+        return false;
+    }
+    boolean dismissMarks(){
+        if(!marks.visible())return false;
+        marks.close();invalidate();return true;
+    }
+    @Override public void closing(){dismissMarks();super.closing();}
+    @Override public boolean onTouchEvent(MotionEvent event){
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN)captureMarks=marks.visible();
+        if(!captureMarks)return super.onTouchEvent(event);
+        // Consume the entire gesture, including an outside tap over Enter or Delete.
+        float x=event.getX(),y=event.getY();
+        if(event.getPointerCount()!=1 || action==MotionEvent.ACTION_CANCEL)marks.close();
+        else if(action==MotionEvent.ACTION_DOWN)marks.down(x,y);
+        else if(action==MotionEvent.ACTION_MOVE)marks.move(x,y);
+        else if(action==MotionEvent.ACTION_UP){
+            int code=marks.release(x,y);
+            if(code>=0)typing.onKey(code,null);
+        }
+        if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL)captureMarks=false;
+        invalidate();return true;
+    }
+    private void drawMarks(Canvas canvas){
+        ink.setStyle(Paint.Style.FILL);canvas.drawColor(0x39000000);
+        float radius=13*d;
+        rect.set(marks.left-4*d,marks.top-4*d,marks.left+marks.width+4*d,marks.top+marks.height+4*d);
+        ink.setColor(0xff535660);canvas.drawRoundRect(rect,radius,radius,ink);
+        ink.setTextSize(Math.min(23*d,Math.min(marks.cellW,marks.cellH)*.6f));
+        float baseline=-(ink.ascent()+ink.descent())/2;
+        for(int row=0;row<Punctuation.ROWS.length;row++)for(int col=0;col<Punctuation.COLS;col++){
+            float x=marks.left+col*marks.cellW,y=marks.top+row*marks.cellH;
+            boolean active=marks.selected==row*Punctuation.COLS+col;
+            rect.set(x+1.5f*d,y+1.5f*d,x+marks.cellW-1.5f*d,y+marks.cellH-1.5f*d);
+            ink.setColor(active?0xffb5caff:0xff383a43);canvas.drawRoundRect(rect,9*d,9*d,ink);
+            ink.setColor(active?0xff102245:0xfff0eff4);
+            canvas.drawText(Punctuation.ROWS[row],col,col+1,rect.centerX(),rect.centerY()+baseline,ink);
+        }
     }
     @Override public void invalidateKey(int index){invalidate();}
     @Override public void onDraw(Canvas canvas){
@@ -62,5 +110,6 @@ public final class KeySurface extends KeyboardView {
             if(width>rect.width()-4*d)ink.setTextSize(ink.getTextSize()*(rect.width()-4*d)/width);
             canvas.drawText(label,x,y-(ink.ascent()+ink.descent())/2,ink);
         }
+        if(marks.visible())drawMarks(canvas);
     }
 }

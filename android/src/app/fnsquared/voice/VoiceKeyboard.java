@@ -37,11 +37,18 @@ public final class VoiceKeyboard extends InputMethodService {
         boolean ready=run==null && !switching && !destroyed;
         for(ImageButton key:new ImageButton[]{chatKey,updatesKey}){key.setEnabled(ready);key.setAlpha(ready?1f:0.4f);}
     }
+    private boolean dismissMarks(){return typing!=null && typing.view.dismissMarks();}
+    @Override public boolean onKeyDown(int code,KeyEvent e){
+        if(code==KeyEvent.KEYCODE_BACK && dismissMarks())return true;
+        return super.onKeyDown(code,e);
+    }
     private void openLink(boolean updates){
+        if(dismissMarks())return;
         if(run!=null || switching || destroyed || !isInputViewShown())return;
         if(updates)Links.updates(this);else Links.chat(this);
     }
     private void select(boolean next){
+        if(dismissMarks())return;
         if(run!=null || switching || next==giga || destroyed)return;
         switching=true;giga=next;idle();
         worker.execute(()->{
@@ -121,11 +128,11 @@ public final class VoiceKeyboard extends InputMethodService {
         int v=e.inputType&InputType.TYPE_MASK_VARIATION;
         return v!=InputType.TYPE_TEXT_VARIATION_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && v!=InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
     }
-    @Override public void onStartInput(EditorInfo e,boolean restart){super.onStartInput(e,restart);cancel();allowed=safe(e);}
+    @Override public void onStartInput(EditorInfo e,boolean restart){super.onStartInput(e,restart);dismissMarks();cancel();allowed=safe(e);}
     @Override public void onStartInputView(EditorInfo e,boolean restart){super.onStartInputView(e,restart);cancel();allowed=safe(e);if(typing!=null)typing.reset(e);idle();}
     @Override public void onFinishInputView(boolean finishing){cancel();if(typing!=null)typing.view.closing();super.onFinishInputView(finishing);}
-    @Override public void onFinishInput(){cancel();super.onFinishInput();}
-    @Override public void onWindowHidden(){cancel();super.onWindowHidden();}
+    @Override public void onFinishInput(){dismissMarks();cancel();super.onFinishInput();}
+    @Override public void onWindowHidden(){dismissMarks();cancel();super.onWindowHidden();}
     @Override public void onDestroy(){destroyed=true;cancel();worker.execute(this::releaseModel);worker.shutdown();super.onDestroy();}
     private void idle(){
         if(mic==null)return;
@@ -146,6 +153,7 @@ public final class VoiceKeyboard extends InputMethodService {
         }
     }
     private void toggle(){
+        if(dismissMarks())return;
         if(!allowed || switching || destroyed)return;
         if(run!=null){
             run.stop=true;action(R.drawable.stop,"Завершаю",0xff8792a6,false);return;

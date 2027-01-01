@@ -25,12 +25,13 @@ public final class MainActivity extends Activity {
         box.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(box);setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         label("Fn²   /   Клавиатура и голос",25,0xff97f0ce);
-        label("Печатайте на русском и английском или нажмите на микрофон справа вверху для диктовки на русском. Цифры — над буквами, кавычки — на ?123. Удерживайте е для ё, ь для ъ. Звук обрабатывается на устройстве, без интернета и записи в файл.",17,0xffe6edf7);
+        label("Печатайте на русском и английском или нажмите на микрофон справа вверху для диктовки на русском. Цифры — над буквами, кавычки — на ?123. Удерживайте точку и ведите палец к нужному знаку. Удерживайте е для ё, ь для ъ. Звук обрабатывается на устройстве, без интернета и записи в файл.",17,0xffe6edf7);
         mic=button("",v->{if(checkSelfPermission(RECORD_AUDIO)!=0)requestPermissions(new String[]{RECORD_AUDIO},1);});
         enable=button("",v->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         button("3   Выбрать Fn²",v->manager.showInputMethodPicker());
         button("Проверить обновления · установлена "+Links.version(this),v->Links.updates(this));
-        label("Рядом с Tiny: значок чата — поговорить с Никитой в Telegram, круговая стрелка — проверить обновления. Удерживайте значок для подсказки.",16,0xffc7cfdf);
+        label("Как изменить Fn²",20,0xff97f0ce);
+        label("Нажмите облачко рядом с Tiny и расскажите Никите в Telegram, что вам неудобно в клавиатуре или диктовке. Например: «Хочу ставить скобки, не меняя раскладку». Так появилась панель знаков под точкой. Когда выйдет новая версия, нажмите круговую стрелку и попробуйте изменение.",16,0xffc7cfdf);
         label("Проверка",20,0xff97f0ce);
         EditText test=new EditText(this);test.setHint("Коснитесь здесь и нажмите на микрофон");test.setMinLines(3);test.setGravity(Gravity.TOP);test.setSaveEnabled(false);box.addView(test);
         label("Слева над буквами выберите Giga или Tiny. Подсветка показывает активную модель. Дождитесь загрузки, нажмите микрофон и говорите, когда появится оранжевый круг с квадратом. Текст появится у курсора. Для остановки нажмите квадрат. Сменить клавиатуру можно системной кнопкой внизу экрана.\n\nРазрешение микрофона нужно только для диктовки. Если Android больше не спрашивает, откройте настройки приложения.",16,0xffc7cfdf);
