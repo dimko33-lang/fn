@@ -1,5 +1,6 @@
 <resources>
     <dimen name="fn_key_height">48dp</dimen>
+    <dimen name="fn_symbol_height">64dp</dimen>
     <dimen name="keyboard_edge">3dp</dimen>
     <string name="name">Fn²</string>
     <string name="voice">Русский / English · диктовка</string>

@@ -1,4 +1,4 @@
-"""Adapt the AOSP SoftKeyboard sample. All layers share a number row and footer."""
+"""Generate AOSP Keyboard layouts. Four-row layers occupy the same surface as letters."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -10,24 +10,33 @@ base=ET.parse(Path(__file__).with_name('qwerty.xml')).getroot()
 eng=[[int(key.get(a+'codes')) for key in row] for row in base[:3]]
 assert eng[2][0]==-1 and eng[2][-1]==-5
 
-def layers(first,second,third):
-    return [list(map(ord,first)),list(map(ord,second)),[-1,*map(ord,third),-5]]
+def chars(text):return list(map(ord,text))
+def layers(first,second,third):return [chars(first),chars(second),[-1,*chars(third),-5]]
 
-ru=layers('йцукенгшщзх','фывапролджэ','ячсмитьбю')
-symbols=layers('«»“”\'"():;—','!?@#%&+-/=','[]{}…_ёъ')
-more=layers('₽$€£¥№_~^°','[]{}<>|\\*`…','😊😂❤👍🙏🔥🐾🙂😉')
-footer=[-2,44,-101,32,46,10]
-for name,rows in [('latin',eng),('russian',ru),('symbols',symbols),('extra',more)]:
+def emit(name,rows,weights):
     root=ET.Element('Keyboard',dict(base.attrib));root.set(a+'keyHeight','@dimen/fn_key_height')
-    for i,codes in enumerate([list(map(ord,'1234567890')),*rows,footer]):
-        row=ET.SubElement(root,'Row');weights=[1]*len(codes)
-        if i==4:weights=[15,10,10,40,10,15];row.set(a+'rowEdgeFlags','bottom')
+    for i,codes in enumerate(rows):
+        row=ET.SubElement(root,'Row');sizes=weights.get(i,[1]*len(codes))
+        assert len(codes)==len(sizes)
+        if len(rows)==4 and i<3:row.set(a+'keyHeight','@dimen/fn_symbol_height')
         if i==0:row.set(a+'rowEdgeFlags','top')
-        if i==3:weights[0]=weights[-1]=1.5 if name=='latin' else 1.25
+        if i==len(rows)-1:row.set(a+'rowEdgeFlags','bottom')
         for j,code in enumerate(codes):
-            width=100*weights[j]/sum(weights)
+            width=100*sizes[j]/sum(sizes)
             key=ET.SubElement(row,'Key',{a+'codes':str(code),a+'keyWidth':f'{width:.4f}%p'})
             if code==-5:key.set(a+'isRepeatable','true')
             if j==0:key.set(a+'keyEdgeFlags','left')
             if j==len(codes)-1:key.set(a+'keyEdgeFlags','right')
     ET.ElementTree(root).write(Path(sys.argv[1])/(name+'.xml'),encoding='utf-8',xml_declaration=True)
+
+ru=layers('йцукенгшщзх','фывапролджэ','ячсмитьбю')
+symbols=layers('«»“”\'"():;—','!?@#%&+-/=','[]{}…_ёъ')
+emoji=layers('₽$€£¥№_~^°','[]{}<>|\\*`…','😊😂❤👍🙏🔥🐾🙂😉')
+footer=[-2,44,-101,32,46,10]
+for name,rows in [('latin',eng),('russian',ru),('symbols',symbols),('emoji',emoji)]:
+    side=1.5 if name=='latin' else 1.25
+    emit(name,[chars('1234567890'),*rows,footer],{3:[side]+[1]*(len(rows[2])-2)+[side],4:[15,10,10,40,10,15]})
+
+emit('extra',[chars('~`|•√π÷×§Δ'),chars('£€$¢^°={}\\'),[-1,*chars('%©®™✓[]'),-5],
+              [-2,ord('<'),-102,32,ord('>'),10]],{2:[15]+[10]*7+[15],3:[15,10,10,40,10,15]})
+emit('numpad',[[-1,*chars('123'),-5],chars('+456-'),chars('×789÷'),[-2,*chars(',0.'),10]],{})

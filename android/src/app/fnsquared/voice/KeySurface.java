@@ -33,6 +33,9 @@ public final class KeySurface extends KeyboardView {
             announceForAccessibility("Запятая. Проведите пальцем к другому знаку и отпустите.");
             return true; // KeyboardView suppresses the original period
         }
+        if(code==','){
+            typing.toggleEmoji();performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return true;
+        }
         if(code=='е'||code=='ь'){
             typing.onKey(code=='е'?'ё':'ъ',null);performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return true;
         }
@@ -85,18 +88,30 @@ public final class KeySurface extends KeyboardView {
     @Override public void invalidateKey(int index){invalidate();}
     @Override public void onDraw(Canvas canvas){
         Keyboard board=getKeyboard();if(board==null)return;
+        boolean tall=typing.tall(board);
         for(Keyboard.Key k:board.getKeys()){
             int code=k.codes[0];float x=k.x+k.width/2f,y=k.y+k.height/2f;
+            boolean footer=(k.edgeFlags&Keyboard.EDGE_BOTTOM)!=0;
             float gapX=(tablet?4.3f:2.1f)*d,gapY=(tablet?4.5f:3f)*d;
-            rect.set(k.x+gapX,k.y+gapY,k.x+k.width-gapX,k.y+k.height-gapY);
-            boolean accent=code==-1||code==-5||code==-2||code==10||code==44||code==46;
+            if(tall){
+                gapX=(tablet?4.6f:2.1f)*d;
+                gapY=footer?2.7f*d:k.height*.125f;
+                y+=footer?1.8f*d:-k.height*.07f;
+            }
+            rect.set(k.x+gapX,y-k.height/2f+gapY,k.x+k.width-gapX,y+k.height/2f-gapY);
+            boolean accent=code==-1||code==-5||code==-2||code==10||code==44||code==46||code=='<'||code=='>';
             float radius=(code==10||code==-2)?rect.height()/2:(tablet?10:7)*d;
             ink.setStyle(Paint.Style.FILL);ink.setColor(k.pressed?0xff646c80:accent?0xff404960:0xff45454b);
             canvas.drawRoundRect(rect,radius,radius,ink);
             ink.setColor(accent?0xffe0e7fc:0xfff0eff4);
             String label=k.label.toString();
-            if(code==-101 || code==-5 || code==10 || (code==-1 && !label.contains("/"))){
-                canvas.save();canvas.translate(x,y);float scale=Math.min(d,Math.min(rect.width(),rect.height())/26f);canvas.scale(scale,scale);
+            if(code==Typing.NUMPAD){
+                ink.setTextSize(Math.min(12*d,rect.width()*.4f));
+                float dy=ink.getTextSize()*.48f,base=y-(ink.ascent()+ink.descent())/2;
+                canvas.drawText("1 2",x,base-dy,ink);canvas.drawText("3 4",x,base+dy,ink);continue;
+            }
+            if(code==-101 || code==-5 || code==10 || (code==-1 && (label.equals("↑")||label.equals("⇧")))){
+                canvas.save();canvas.translate(x,y);float scale=Math.min(d*(tall && code==-5?1.2f:1f),Math.min(rect.width(),rect.height())/26f);canvas.scale(scale,scale);
                 ink.setStyle(Paint.Style.STROKE);ink.setStrokeWidth(1.7f);path.reset();
                 if(code==-101){
                     canvas.drawCircle(0,0,9,ink);canvas.drawOval(-4,-9,4,9,ink);canvas.drawLine(-9,0,9,0,ink);
@@ -112,6 +127,8 @@ public final class KeySurface extends KeyboardView {
                 canvas.drawPath(path,ink);canvas.restore();continue;
             }
             float size=code==32?15:code<0?16:tablet?25:21;
+            if(tall && (code==-2 || code=='<' || code=='>'))size=20;
+            if(tall && code==-1)size=14;
             ink.setTextSize(Math.min(size*d,rect.height()*.75f));
             float width=ink.measureText(label);
             if(width>rect.width()-4*d)ink.setTextSize(ink.getTextSize()*(rect.width()-4*d)/width);

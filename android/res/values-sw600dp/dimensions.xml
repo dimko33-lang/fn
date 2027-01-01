@@ -1,4 +1,5 @@
 <resources>
     <dimen name="fn_key_height">51dp</dimen>
+    <dimen name="fn_symbol_height">68dp</dimen>
     <dimen name="keyboard_edge">10dp</dimen>
 </resources>

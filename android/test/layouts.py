@@ -29,13 +29,28 @@ def dim(path,name):
 
 with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([sys.executable,root/'softkeyboard/layouts.py',tmp],check=True)
-    files=list(Path(tmp).glob('*.xml'));assert len(files)==4
+    files=list(Path(tmp).glob('*.xml'));assert len(files)==6
     for path in files:
         rows=ET.parse(path).getroot()
-        assert len(rows)==5
         codes=[[int(k.get(a+'codes')) for k in row] for row in rows]
-        assert codes[0]==list(map(ord,'1234567890'))
-        assert codes[-1]==[-2,44,-101,32,46,10]
+        if path.stem in ('extra','numpad'):
+            assert len(rows)==4 and all(r.get(a+'keyHeight')=='@dimen/fn_symbol_height' for r in rows[:3])
+            assert rows[-1].get(a+'rowEdgeFlags')=='bottom'
+            if path.stem=='extra':
+                assert codes[0]==list(map(ord,'~`|•√π÷×§Δ'))
+                assert codes[1]==list(map(ord,'£€$¢^°={}\\'))
+                assert codes[2]==[-1,*map(ord,'%©®™✓[]'),-5]
+                assert codes[3]==[-2,60,-102,32,62,10]
+                for r,expected in zip(rows,[[10]*10,[10]*10,[15]+[10]*7+[15],[15,10,10,40,10,15]]):
+                    assert [float(k.get(a+'keyWidth').removesuffix('%p')) for k in r]==expected
+            else:
+                assert [row[1:4] for row in codes[:3]]==[list(map(ord,s)) for s in ('123','456','789')]
+                assert codes[3]==[-2,44,48,46,10]
+        else:
+            assert len(rows)==5
+            assert codes[0]==list(map(ord,'1234567890'))
+            assert codes[-1]==[-2,44,-101,32,46,10]
+            if path.stem=='emoji':assert ord('😊') in codes[3]
         if path.stem=='russian':
             assert list(map(len,codes))==[10,11,11,11,6]
             assert codes[1]==list(map(ord,'йцукенгшщзх'))
@@ -54,4 +69,10 @@ for outside in (0,24,63):
     height=header+5*row+padding+outside
     assert abs(height-463)<6 and outside+padding>=62
     print('800×1280 estimate:',height,'px including navigation;',outside,'px already reserved')
-print('PASS: 4 layouts, 8 widths, 9 toolbar widths, chat and refresh icons with tooltips')
+for res in ('values/app.xml','values-land/dimensions.xml','values-sw600dp/dimensions.xml'):
+    assert 3*dim(res,'fn_symbol_height')==4*dim(res,'fn_key_height')
+tall=round(dim('values-sw600dp/dimensions.xml','fn_symbol_height')*density)
+top=1280-63-5*row
+centers=[top+(i+.43)*tall for i in range(3)]+[top+3*tall+row/2+1.8*density]
+assert all(abs(a-b)<2 for a,b in zip(centers,[920.5,1009.5,1099,1185]))
+print('PASS: 6 layouts, 8 widths, 9 toolbar widths; symbol row centers:',centers)
